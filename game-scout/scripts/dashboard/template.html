@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Scout: what to build next</title>
+<style>
+  :root { --bg: #faf9f5; --panel: #ffffff; --fg: #1f1e1b; --muted: #6f6c64; --line: #e4e1d8; --ok: #2f7d4f; --bad: #b5452f; --axis: #b9b5aa; --accent: #c4623d;
+    --r: 8px; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --serif: ui-serif, Georgia, "Times New Roman", serif; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1b19; --panel: #252420; --fg: #ece9e1; --muted: #a29e93; --line: #3a3833; --ok: #6cc08b; --bad: #e0795f; --axis: #5b5850; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
+  .gs { max-width: 1240px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 28px; }
+  h1 { font: 400 2rem/1.2 var(--serif); margin: 0; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 0; }
+  .h3 { font-size: 1rem; font-weight: 600; margin: 20px 0 6px; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 75ch; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; max-width: 80ch; }
+  .muted { color: var(--muted); }
+  a { color: inherit; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+  .tile .k { font-size: 12px; color: var(--muted); }
+  .tile .v { font: 2rem/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+  details.sec { border-top: 1px solid var(--line); padding-top: 16px; }
+  details.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::before { content: '›'; display: inline-block; width: 1ch; color: var(--muted); font-size: 1.3rem; transition: transform .15s; }
+  details.sec[open] > summary::before { transform: rotate(90deg); }
+  details.sec > summary .peek { color: var(--muted); font-size: 13px; }
+  details.sec[open] > summary { margin-bottom: 10px; }
+  details.sec[open] > summary .peek { display: none; }
+  .ideas { display: grid; gap: 10px; }
+  .idea { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .idea.picked { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); }
+  .idea > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 2.2rem 132px 1fr auto auto; gap: 14px; align-items: center; padding: 12px 16px; }
+  .idea > summary::-webkit-details-marker { display: none; }
+  .idea .rank { font: 1.4rem var(--serif); color: var(--muted); text-align: center; }
+  .idea .thumb { width: 132px; aspect-ratio: 460 / 215; object-fit: cover; border-radius: 4px; display: block; background: var(--line); }
+  .idea .name { font-weight: 600; font-size: 1.05rem; }
+  .idea .chip { font-size: 11px; font-weight: 500; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; margin-left: 8px; vertical-align: 2px; }
+  .idea .combo, .idea .one { font-size: 13px; color: var(--muted); }
+  .idea .right { display: flex; gap: 10px; align-items: center; }
+  .idea .total { font: 1.6rem var(--serif); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .idea .total small { font: 11px var(--sans); color: var(--muted); }
+  .idea .chev { color: var(--muted); transition: transform .15s; }
+  .idea[open] .chev { transform: rotate(90deg); }
+  .idea .body { display: grid; gap: 14px; padding: 0 16px 16px; }
+  .idea p { margin: 0; }
+  .idea .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 3px; }
+  .idea .ev { font-size: 13px; color: var(--muted); }
+  .idea ul, .idea ol { margin: 0; padding-left: 1.2em; } .idea li { margin: 2px 0; }
+  .idea dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 14px; } .idea dt { color: var(--muted); }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 24px; }
+  .scores { display: grid; grid-template-columns: repeat(5, minmax(0, 96px)); gap: 4px; }
+  .sc { text-align: center; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 4px; }
+  .sc b { display: block; font-size: 15px; color: var(--fg); }
+  .refs { display: grid; gap: 12px; margin-top: 8px; }
+  .ref .rt { margin-bottom: 4px; } .ref .rt a { font-weight: 600; } .ref .rt span { color: var(--muted); font-size: 13px; }
+  .shots { display: flex; gap: 6px; overflow-x: auto; } .shots img { height: 120px; border-radius: 4px; display: block; }
+  .linkrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+  .hist summary { cursor: pointer; } .hist p { margin: 4px 0 0; }
+  .iterate { border-top: 1px dashed var(--line); padding-top: 12px; }
+  .iterate textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); }
+  .bar2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+  pre.prompt { white-space: pre-wrap; font-size: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; max-height: 240px; overflow: auto; }
+  .btn { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.on { background: var(--ok); color: var(--bg); border-color: var(--ok); }
+  @media (max-width: 620px) { .idea > summary { grid-template-columns: 1.6rem 1fr auto; } .idea .thumb, .idea .chev { display: none; } .shots img { height: 90px; } }
+  .bars { display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: minmax(120px, 2fr) 3fr; gap: 8px; align-items: center; font-size: 13px; }
+  .bar .track { position: relative; height: 18px; }
+  .bar .fill { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 3px; }
+  .bar .avg { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--muted); }
+  .bar .num { position: absolute; top: 0; line-height: 18px; padding-left: 6px; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chart { position: relative; min-height: 340px; } .chart svg { display: block; width: 100%; } .chart text { fill: var(--muted); font-size: 11px; }
+  .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: var(--r); padding: 6px 8px; font-size: 12px; max-width: 240px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+  .controls input[type=search], .controls select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--fg); }
+  .controls input[type=search] { min-width: 180px; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; } th.n, td.n { text-align: right; white-space: nowrap; }
+  table[data-t] th[data-field] { cursor: pointer; user-select: none; white-space: nowrap; }
+  table[data-t] th[data-field]:hover { color: var(--fg); text-decoration: underline dotted; }
+  th[aria-sort=ascending]::after { content: ' ▲'; font-size: 9px; } th[aria-sort=descending]::after { content: ' ▼'; font-size: 9px; }
+  .heat td.c { text-align: right; white-space: nowrap; } .heat td.c small { display: block; color: var(--muted); font-size: 10px; }
+  .wnew { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .wsite .wh { font-weight: 600; margin-bottom: 4px; } .wsite ol { margin: 0; padding-left: 1.3em; font-size: 13px; } .wsite li { margin: 3px 0; }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  #method { font-size: 13px; color: var(--muted); } #method li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="gs">
+  <header>
+    <h1>Game Scout: what to build next</h1>
+    <p class="lede">Which kinds of games are winning players right now, which new games are already big, and a shortlist of game concepts to prototype. Built <span data-draw="meta" data-key="built"></span> from <span data-draw="meta" data-key="games"></span> games on <span data-draw="meta" data-key="platforms"></span>.</p>
+  </header>
+
+  <section class="tiles" data-need="summary">
+    <div class="card tile"><div class="k">Steam games released in the window</div><div class="v" data-draw="meta" data-key="releases"></div></div>
+    <div class="card tile"><div class="k">Steam breakouts (<span data-draw="meta" data-key="min_reviews"></span>+ reviews)</div><div class="v" data-draw="meta" data-key="hits"></div></div>
+    <div class="card tile"><div class="k">Breakout rate, all games</div><div class="v" data-draw="meta" data-key="hit_rate_pct"></div></div>
+    <div class="card tile"><div class="k">Breakouts that self-published</div><div class="v" data-draw="meta" data-key="self_published_hits"></div></div>
+  </section>
+
+  <section id="shortlist"><details class="sec" open>
+    <summary><h2>The shortlist: game concepts to prototype</h2></summary>
+    <p class="sub">Open a concept for its core loop, how the multiplayer works, the hook for a short, what to build on day one, and the games to look at. Scores (1–5 for demand, gap, buildable in a day, hook, multiplayer twist) are Claude's judgment, not data. Write notes on any concept and copy a prompt to iterate on it with Claude; picks and notes stay in this browser.</p>
+    <div class="ideas" data-draw="ideas"></div>
+  </details></section>
+
+  <section id="steam" data-need="summary"><details class="sec">
+    <summary><h2>Steam: which tag pairs break out most often</h2><span class="peek">top 20 pairs, a tag map and every breakout game</span></summary>
+    <p class="sub">Share of games with both tags that reached <span data-draw="meta" data-key="min_reviews"></span> reviews (the breakout line), for pairs with at least <span data-draw="meta" data-key="min_releases"></span> releases. The dashed line is the rate for all games.</p>
+    <div class="bars" data-draw="combos"></div>
+
+    <h3 class="h3">Crowded or open: each tag's releases against its breakout rate</h3>
+    <p class="sub">Top left is open ground (few games, many breakouts); bottom right is crowded. Point at a dot for its numbers.</p>
+    <div class="card chart" data-draw="scatter"></div>
+
+    <h3 class="h3">Breakout games</h3>
+    <p class="sub">Revenue is a rough estimate: reviews × 30 copies × launch price × 0.65 for discounts and refunds.</p>
+    <div class="controls">
+      <input type="search" class="q" data-t="hits" placeholder="Search name or tag" aria-label="Search">
+      <select class="flt" data-t="hits" data-field="team" aria-label="Publisher"><option value="">Any publisher</option><option value="self-published">Self-published</option><option value="publisher">Small publisher</option><option value="big publisher">Big publisher</option></select>
+      <select class="flt" data-t="hits" data-field="multiplayer" aria-label="Mode"><option value="">Any mode</option><option value="yes">Multiplayer</option><option value="no">Single-player only</option></select>
+      <select class="flt" data-t="hits" data-field="released" data-op="within" aria-label="Released"><option value="">Any release date</option><option value="30">Last month</option><option value="90">Last 3 months</option><option value="180">Last 6 months</option><option value="-180">Over 6 months ago</option></select>
+      <select class="flt" data-t="hits" data-field="reviews" data-op="min" aria-label="Reviews"><option value="">Any reviews</option><option value="1000">1,000+ reviews</option><option value="5000">5,000+ reviews</option><option value="20000">20,000+ reviews</option></select>
+      <select class="flt" data-t="hits" data-field="positive_pct" data-op="min" aria-label="Rating"><option value="">Any rating</option><option value="80">80%+ positive</option><option value="90">90%+ positive</option><option value="95">95%+ positive</option></select>
+      <select class="flt" data-t="hits" data-field="price" data-op="range" aria-label="Price"><option value="">Any price</option><option value="0_0">Free</option><option value="0.01_9.99">Under $10</option><option value="10_19.99">$10–20</option><option value="20_9999">$20+</option></select>
+      <select id="sort" aria-label="Sort"><option value="reviews">Most reviews</option><option value="est_revenue">Most revenue (est.)</option><option value="released">Newest</option></select>
+      <span class="muted" data-draw="count"></span>
+    </div>
+    <div class="tablewrap"><table data-t="hits">
+      <thead><tr><th data-field="name">Game</th><th data-field="released">Released</th><th class="n" data-field="reviews">Reviews</th><th class="n" data-field="positive_pct">Positive</th><th class="n" data-field="price">Price</th><th class="n" data-field="est_revenue">Revenue (est.)</th><th data-field="team">Publisher</th><th data-field="multiplayer">MP</th><th data-field="tags">Tags</th></tr></thead>
+      <tbody data-draw="hitsTable"></tbody>
+    </table></div>
+  </details></section>
+
+  <section id="roblox" data-need="roblox_styles"><details class="sec">
+    <summary><h2>Roblox: top 20 kinds of game by players online now</h2><span class="peek">and every Roblox game read</span></summary>
+    <p class="sub">Roblox's own genre labels, ranked by players online across the games on its discovery lists. 30-day change compares the last week's average players with the same games a month earlier (from RoWatcher). "New" is the share of players on games created in the last 6 months.</p>
+    <div class="controls">
+      <select class="flt" data-draw="opts" data-t="rstyles" data-source="roblox_styles" data-field="group" data-all="Any group" aria-label="Group"></select>
+      <select class="flt" data-t="rstyles" data-field="growth_30d_pct" data-op="sign" aria-label="30-day change"><option value="">Growing or shrinking</option><option value="up">Growing</option><option value="down">Shrinking</option></select>
+      <select class="flt" data-t="rstyles" data-field="new_share_pct" data-op="min" aria-label="New"><option value="">Any share from new games</option><option value="25">25%+ from new games</option><option value="50">50%+ from new games</option></select>
+    </div>
+    <div class="tablewrap"><table data-t="rstyles">
+      <thead><tr><th class="n" data-field="rank">#</th><th data-field="style">Kind of game</th><th class="n" data-field="players_now">Players now</th><th class="n" data-field="share_pct">Share</th><th class="n" data-field="growth_30d_pct">30-day change</th><th class="n" data-field="new_share_pct">New</th><th class="n" data-field="games">Games</th><th>Biggest games</th></tr></thead>
+      <tbody data-draw="rstyles"></tbody>
+    </table></div>
+
+    <h3 class="h3">Roblox games on the discovery lists</h3>
+    <div class="controls">
+      <input type="search" class="q" data-t="rgames" placeholder="Search name, kind or creator" aria-label="Search">
+      <select class="flt" data-draw="opts" data-t="rgames" data-source="roblox_games" data-field="style" data-all="Any kind" aria-label="Kind of game"></select>
+      <select class="flt" data-t="rgames" data-field="players_now" data-op="min" aria-label="Players now"><option value="">Any players</option><option value="1000">1K+ online</option><option value="10000">10K+ online</option><option value="100000">100K+ online</option></select>
+      <select class="flt" data-t="rgames" data-field="growth_30d_pct" data-op="sign" aria-label="30-day change"><option value="">Growing or shrinking</option><option value="up">Growing</option><option value="down">Shrinking</option></select>
+      <select class="flt" data-t="rgames" data-field="created" data-op="within" aria-label="Created"><option value="">Any age</option><option value="30">Made in the last month</option><option value="90">Last 3 months</option><option value="180">Last 6 months</option><option value="-365">Over a year old</option></select>
+      <select class="flt" data-t="rgames" data-field="max_players" data-op="range" aria-label="Server size"><option value="">Any server size</option><option value="1_10">Up to 10 players</option><option value="11_30">11–30 players</option><option value="31_9999">31+ players</option></select>
+      <select class="flt" data-t="rgames" data-field="like_pct" data-op="min" aria-label="Liked"><option value="">Any rating</option><option value="80">80%+ liked</option><option value="90">90%+ liked</option></select>
+      <select id="gsort" aria-label="Sort"><option value="players_now">Most players now</option><option value="growth_30d_pct">Fastest growing (30 days)</option><option value="created">Newest</option><option value="visits">Most visits ever</option></select>
+      <span class="muted" data-draw="gcount"></span>
+    </div>
+    <div class="tablewrap"><table data-t="rgames">
+      <thead><tr><th data-field="name">Game</th><th data-field="style">Kind</th><th class="n" data-field="players_now">Players now</th><th class="n" data-field="growth_30d_pct">30-day change</th><th class="n" data-field="visits">Visits</th><th data-field="created">Created</th><th class="n" data-field="like_pct">Liked</th><th class="n" data-field="max_players">Server size</th></tr></thead>
+      <tbody data-draw="rgames"></tbody>
+    </table></div>
+  </details></section>
+
+  <section id="platforms" data-need="genres"><details class="sec">
+    <summary><h2>Where players are on Roblox, mobile and Steam, by kind of game</h2><span class="peek">heatmap</span></summary>
+    <p class="sub">Each cell is that kind of game's share of the platform's players in the charts read: players online now on Roblox, installs on Google Play, ratings on the App Store, reviews on Steam. Under it: the share going to games under 6 months old, and on Roblox the change over 30 days. Point at a cell for its top games.</p>
+    <div class="tablewrap"><table class="heat"><thead><tr></tr></thead><tbody data-draw="heat" data-plats="Roblox,Google Play,App Store,Steam"></tbody></table></div>
+  </details></section>
+
+  <section id="rising" data-need="rising"><details class="sec">
+    <summary><h2>New games that are already big</h2><span class="peek">Roblox, mobile and Steam</span></summary>
+    <p class="sub">Games under 6 months old with the most players per day since launch, and Roblox games whose players grew 50% or more in 30 days.</p>
+    <div class="controls">
+      <input type="search" class="q" data-t="rising" placeholder="Search name or genre" aria-label="Search">
+      <select class="flt" data-draw="opts" data-t="rising" data-source="rising" data-field="platform" data-all="All platforms" aria-label="Platform"></select>
+      <select class="flt" data-draw="opts" data-t="rising" data-source="rising" data-field="group" data-all="Any kind of game" aria-label="Kind of game"></select>
+      <select class="flt" data-t="rising" data-field="multiplayer" aria-label="Mode"><option value="">Any mode</option><option value="yes">Multiplayer</option><option value="no">Single-player</option></select>
+      <select class="flt" data-t="rising" data-field="released" data-op="within" aria-label="Released"><option value="">Any release date</option><option value="30">Last month</option><option value="90">Last 3 months</option></select>
+      <select class="flt" data-t="rising" data-field="growth_30d_pct" data-op="min" aria-label="Growth"><option value="">Any growth</option><option value="50">Grew 50%+ in 30 days</option><option value="100">Doubled in 30 days</option></select>
+      <span class="muted" data-draw="rcount"></span>
+    </div>
+    <div class="tablewrap"><table data-t="rising">
+      <thead><tr><th data-field="name">Game</th><th data-field="platform">Platform</th><th data-field="genre">Genre</th><th data-field="released">Released</th><th class="n" data-field="metric">Players / size</th><th class="n" data-field="per_day">Per day since launch</th><th class="n" data-field="growth_30d_pct">30-day change</th><th data-field="multiplayer">MP</th></tr></thead>
+      <tbody data-draw="risingTable"></tbody>
+    </table></div>
+  </details></section>
+
+  <section id="web" data-need="web"><details class="sec">
+    <summary><h2>Web games: what stands out on the browser game sites</h2><span class="peek" data-draw="meta" data-key="websites"></span></summary>
+    <p class="sub">Kept apart from the stores because the numbers mean different things: most sites show total plays since launch; Poki shows no counts, so it is ranked by position.</p>
+    <h3 class="h3">New games with the most plays, by site</h3>
+    <div class="wnew" data-draw="webNew"></div>
+    <h3 class="h3">Kinds of game by site</h3>
+    <div class="tablewrap"><table class="heat"><thead><tr></tr></thead><tbody data-draw="heat" data-plats="*web"></tbody></table></div>
+    <h3 class="h3">Every web game read</h3>
+    <div class="controls">
+      <input type="search" class="q" data-t="web" placeholder="Search name or genre" aria-label="Search">
+      <select class="flt" data-draw="opts" data-t="web" data-source="web" data-field="site" data-all="All sites" aria-label="Site"></select>
+      <select class="flt" data-draw="opts" data-t="web" data-source="web" data-field="group" data-all="Any kind of game" aria-label="Kind of game"></select>
+      <select class="flt" data-t="web" data-field="plays" data-op="min" aria-label="Plays"><option value="">Any plays</option><option value="100000">100K+ plays</option><option value="1000000">1M+ plays</option><option value="10000000">10M+ plays</option></select>
+      <select class="flt" data-t="web" data-field="multiplayer" aria-label="Mode"><option value="">Any mode</option><option value="yes">Multiplayer</option><option value="no">Single-player</option></select>
+      <select id="wsort" aria-label="Sort"><option value="plays">Most plays</option><option value="rating">Best rated</option><option value="likes">Most likes</option></select>
+      <label><input type="checkbox" id="wnew"> New only</label>
+      <span class="muted" data-draw="wcount"></span>
+    </div>
+    <div class="tablewrap"><table data-t="web">
+      <thead><tr><th data-field="name">Game</th><th data-field="site">Site</th><th data-field="genre">Genre</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="rating">Rating</th><th class="n" data-field="likes">Likes</th><th data-field="multiplayer">MP</th></tr></thead>
+      <tbody data-draw="webTable"></tbody>
+    </table></div>
+  </details></section>
+
+  <details id="method" class="sec">
+    <summary><h2>How this is worked out</h2></summary>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Platform</th><th class="n">Games</th><th>"Players" means</th><th>What was read</th><th>Read on</th></tr></thead>
+      <tbody data-draw="sources"></tbody>
+    </table></div>
+    <ul>
+      <li>Steam: every game on the store search released in the window (adult-tagged games left out). A breakout is a game past the review line shown above. Copies sold are often estimated at 30 to 60 per review; revenue here uses 30, the low end. Developer, publisher and modes come from the Steam store, playtime and concurrent players from SteamSpy.</li>
+      <li>Players add tags, and popular games collect more of them, so a small tag can look better than it is. Treat a high rate on few releases as a lead, not proof. Recent games haven't had time to collect reviews.</li>
+      <li>Roblox: every game on Roblox's discovery lists for 4 devices and 8 countries, with players, visits, creation date and genre from Roblox's public games API. Player history comes from <a href="https://rowatcher.com" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, CC BY 4.0. A game's creation date can be older than its launch.</li>
+      <li>Google Play and App Store: the US top free and top grossing charts in each game category. The App Store shows no downloads, so its rating count stands in for players. Mobile charts are bought with ads as much as earned.</li>
+      <li>Kinds of game are a rough grouping of each platform's own genre names, so a cell compares like with like only roughly.</li>
+      <li>The numbers are one reading. Rerun weekly and the snapshots in data/snapshots turn them into trends.</li>
+    </ul>
+  </details>
+</div>
+<script>/*__D3__*/</script>
+<script>/*__DATA__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

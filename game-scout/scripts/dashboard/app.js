@@ -1,0 +1,420 @@
+// Game Scout dashboard. Data arrives as window.GS_DATA = { dataset: [rows] } (all values strings, from out/*.csv)
+// and window.GS_META = { built, dir }. Each [data-draw=name] element is drawn by the function registered for name.
+(function () {
+  const DATA = window.GS_DATA || {};
+  const META = window.GS_META || {};
+  const dash = {
+    colors: ['#c4623d', '#3d7cc4', '#5a9a5a', '#a35bb0'],
+    fns: {},
+    data(n) { return DATA[n] ? { status: 'ok', data: DATA[n] } : { status: 'missing', data: [] }; },
+    draw(n, fn) {
+      if (fn) { this.fns[n] = fn; return; }
+      const f = this.fns[n];
+      if (!f) return;
+      document.querySelectorAll(`[data-draw="${n}"]`).forEach((el) => { try { f(el); } catch (e) { console.error('draw', n, e); } });
+    },
+  };
+  window.dash = dash;
+
+  // hide sections whose data was not collected
+  document.querySelectorAll('[data-need]').forEach((s) => {
+    if (!s.dataset.need.split(' ').every((n) => DATA[n] && DATA[n].length)) s.hidden = true;
+  });
+
+  const num = (v) => (v == null || v === '' ? NaN : Number(v));
+  const fmtInt = d3.format(',');
+  const money = (v) => (v >= 1e9 ? '$' + d3.format('.2~f')(v / 1e9) + 'B' : v >= 1e6 ? '$' + d3.format('.3~f')(v / 1e6) + 'M' : v >= 1e3 ? '$' + d3.format('.3~f')(v / 1e3) + 'K' : '$' + d3.format(',.0f')(v));
+  const short = (v) => (!Number.isFinite(v) ? '—' : v >= 1e9 ? d3.format('.2~f')(v / 1e9) + 'B' : v >= 1e6 ? d3.format('.3~f')(v / 1e6) + 'M' : v >= 1e4 ? d3.format('.3~f')(v / 1e3) + 'K' : fmtInt(v));
+  const safeUrl = (u) => (/^https?:\/\//.test(u || '') ? u : null);
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const link = (url, text) => { const u = safeUrl(url); if (!u) return mk('span', '', text); const a = mk('a', '', text); a.href = u; a.target = '_blank'; a.rel = 'noopener'; return a; };
+  const pctTxt = (v) => { const n = num(v); return Number.isFinite(n) ? (n > 0 ? '+' : '') + n + '%' : '—'; };
+  const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('gs:' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('gs:' + k, JSON.stringify(v)); } catch {} } };
+  const summary = (DATA.summary || [])[0] || {};
+
+  // ---------- header facts
+  dash.draw('meta', (el) => {
+    const k = el.dataset.key;
+    el.textContent = k === 'built' ? (META.built || '').slice(0, 10) : k === 'platforms' ? (DATA.platforms || []).map((p) => p.platform).join(', ') : k === 'websites' ? [...new Set((DATA.web || []).map((r) => r.site))].join(', ')
+      : k === 'games' ? fmtInt(d3.sum(DATA.platforms || [], (p) => num(p.games))) : summary[k] != null ? (/pct/.test(k) ? d3.format('.1f')(num(summary[k])) + '%' : fmtInt(num(summary[k]))) : '—';
+  });
+
+  // ---------- generic filters (.flt with data-t/data-field/data-op) and click-to-sort headers
+  const DRAWS = { hits: ['hitsTable', 'count'], rising: ['risingTable', 'rcount'], web: ['webTable', 'wcount'], rgames: ['rgames', 'gcount'], rstyles: ['rstyles'] };
+  const SORTSEL = { sort: 'hits', gsort: 'rgames', wsort: 'web' };
+  const sortBy = {};
+  const redraw = (t) => (DRAWS[t] || []).forEach((n) => dash.draw(n));
+  const days = (v) => { const t = Date.parse(v); return Number.isFinite(t) ? (Date.now() - t) / 864e5 : NaN; };
+  const filter = (t, rows) => {
+    const ctl = [...document.querySelectorAll(`.flt[data-t="${t}"]`)].filter((c) => c.value !== '');
+    const q = (document.querySelector(`.q[data-t="${t}"]`)?.value || '').trim().toLowerCase();
+    return rows.filter((r) => (!q || Object.values(r).join(' ').toLowerCase().includes(q)) && ctl.every((c) => {
+      const v = c.value, x = r[c.dataset.field], op = c.dataset.op || 'eq', n = num(x);
+      if (op === 'eq') return String(x) === v;
+      if (op === 'min') return n >= Number(v);
+      if (op === 'sign') return v === 'up' ? n > 0 : n < 0;
+      if (op === 'range') { const [a, b] = v.split('_').map(Number); return n >= a && n <= b; }
+      if (op === 'within') { const d = days(x), k = Number(v); return Number.isFinite(d) && (k > 0 ? d <= k : d > -k); }
+      return true;
+    }));
+  };
+  const sortH = (t, rows) => {
+    const s = sortBy[t];
+    if (!s) return rows;
+    const val = (r) => { const x = r[s.field]; if (x === '' || x == null) return null; if (/^\d{4}-\d{2}/.test(x)) return x; const n = parseFloat(String(x).replace(/,/g, '')); return Number.isFinite(n) && /^[\d.,+-]/.test(String(x)) ? n : String(x).toLowerCase(); };
+    return [...rows].sort((a, b) => { const x = val(a), y = val(b); if (x === null) return y === null ? 0 : 1; if (y === null) return -1; const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)); return s.dir === 'asc' ? c : -c; });
+  };
+  const bySelect = (rows, field) => (field === 'released' || field === 'created' ? [...rows].sort((a, b) => String(b[field]).localeCompare(String(a[field]))) : [...rows].sort((a, b) => (num(b[field]) || -1) - (num(a[field]) || -1)));
+  document.addEventListener('change', (e) => {
+    const c = e.target;
+    if (c.classList?.contains('flt')) redraw(c.dataset.t);
+    const t = SORTSEL[c.id];
+    if (t) { delete sortBy[t]; document.querySelectorAll(`table[data-t="${t}"] th`).forEach((h) => h.removeAttribute('aria-sort')); redraw(t); }
+  });
+  document.addEventListener('input', (e) => { if (e.target.classList?.contains('q')) redraw(e.target.dataset.t); });
+  document.addEventListener('click', (e) => {
+    const th = e.target.closest?.('table[data-t] th[data-field]');
+    if (!th) return;
+    const tb = th.closest('table'), t = tb.dataset.t, f = th.dataset.field, cur = sortBy[t];
+    const dir = cur && cur.field === f ? (cur.dir === 'desc' ? 'asc' : 'desc') : (/^(name|style|site|genre|platform|team|tags|creator|group)$/.test(f) ? 'asc' : 'desc');
+    sortBy[t] = { field: f, dir };
+    tb.querySelectorAll('th').forEach((h) => h.removeAttribute('aria-sort'));
+    th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending');
+    redraw(t);
+  });
+  dash.draw('opts', (el) => {
+    const d = DATA[el.dataset.source];
+    if (!d || el.options.length) return;
+    el.append(new Option(el.dataset.all || 'Any', ''));
+    [...new Set(d.map((r) => r[el.dataset.field]).filter((v) => v !== '' && v != null))].sort((a, b) => String(a).localeCompare(String(b))).forEach((v) => el.append(new Option(v, v)));
+  });
+  document.querySelectorAll('details.sec').forEach((dt) => dt.addEventListener('toggle', () => {
+    if (dt.open) new Set([...dt.querySelectorAll('[data-draw]')].map((e) => e.dataset.draw)).forEach((n) => dash.draw(n));
+  }));
+  const countText = (rows, cap) => `${fmtInt(rows.length)} games${rows.length > cap ? `, first ${cap} shown` : ''}`;
+  const emptyRow = (el, cols, text) => { const tr = el.insertRow(); const td = tr.insertCell(); td.colSpan = cols; td.className = 'muted'; td.textContent = text; };
+
+  // ---------- shortlist: full concepts, picks, notes and prompts to iterate with Claude
+  const SC = [['demand', 'Demand'], ['gap', 'Gap'], ['buildable', 'Build in a day'], ['hook', 'Hook'], ['mp_twist', 'MP twist']];
+  const openIdeas = new Set();
+  async function copy(text, btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const ta = mk('textarea'); ta.value = text; document.body.append(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch {} ta.remove();
+    }
+    const old = btn.textContent; btn.textContent = ok ? 'Copied: paste it into Claude' : 'Copy failed: select the text below'; setTimeout(() => { btn.textContent = old; }, 2500);
+    if (!ok) { const pre = btn.parentElement.parentElement.querySelector('pre.prompt'); if (pre) { pre.hidden = false; pre.textContent = text; } }
+  }
+  const conceptText = (r, c) => JSON.stringify({ id: r.id, version: Number(r.version) || 1, idea: r.idea, combo: r.combo, group: r.group, pitch: r.pitch, concept: c }, null, 2);
+  const dirNote = META.dir ? ` The Game Scout workspace is the folder named "${META.dir}".` : '';
+  const PROMPTS = {
+    iterate: (r, c, notes) => `Use the game-scout skill to iterate on shortlist idea "${r.id}" (version ${r.version || 1}).${dirNote}\n\nMy notes:\n${notes || '(none: tighten it and make the hook stronger)'}\n\nRewrite the concept with these notes as a new version (same id, version + 1, the old version kept in its history), re-score it against the data, then rebuild the dashboard.\n\nCurrent concept:\n${conceptText(r, c)}`,
+    variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of shortlist idea "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
+    prototype: (r, c, notes) => `Build a playable prototype of this game concept as a single HTML file I can open in a browser. Build only "first build" for now, so I can test the hook today. It's designed to be played with friends, so make it multiplayer with Multiplayer Agent (multiplayeragent.com, the make-it-multiplayer skill) and give me a link I can share.\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+  };
+  const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
+  const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
+
+  dash.draw('ideas', (el) => {
+    const d = DATA.ideas || [];
+    el.replaceChildren();
+    if (!d.length) { el.append(mk('p', 'muted', 'No shortlist yet. Ask Claude to write one from this data.')); return; }
+    const picks = store.get('picks', {});
+    for (const r of d) {
+      let refs = [], c = {};
+      try { refs = JSON.parse(r.refs_json || '[]'); } catch {}
+      try { c = JSON.parse(r.concept_json || '{}'); } catch {}
+      const det = mk('details', 'idea' + (picks[r.id] ? ' picked' : ''));
+      det.open = openIdeas.has(r.id);
+      det.addEventListener('toggle', () => { if (det.open) openIdeas.add(r.id); else openIdeas.delete(r.id); });
+      const sum = mk('summary');
+      sum.append(mk('div', 'rank', r.rank));
+      const img = refs.map((x) => (x.imgs || []).map(safeUrl).find(Boolean)).find(Boolean);
+      if (img) { const im = mk('img', 'thumb'); im.src = img; im.alt = ''; im.loading = 'lazy'; sum.append(im); } else sum.append(mk('div', 'thumb'));
+      const mid = mk('div');
+      const title = mk('div', 'name', r.idea);
+      if (Number(r.version) > 1) title.append(mk('span', 'chip', 'v' + r.version));
+      if (r.parent && Number(r.version) <= 1) title.append(mk('span', 'chip', 'variant of ' + r.parent));
+      mid.append(title, mk('div', 'combo', [r.combo, r.group, c.players].filter(Boolean).join(' · ')), mk('div', 'one', c.logline || r.pitch));
+      const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = 'Total of five 1–5 scores';
+      const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button';
+      btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); dash.draw('ideas'); });
+      const right = mk('div', 'right'); right.append(tot, btn);
+      sum.append(mid, right, mk('div', 'chev', '›'));
+
+      const body = mk('div', 'body');
+      const grid = mk('div', 'cgrid');
+      grid.append(block('The pitch', r.pitch));
+      if (c.core_loop?.length) { const ol = mk('ol'); c.core_loop.forEach((t) => ol.append(mk('li', '', t))); grid.append(block('Core loop', ol)); }
+      if (c.multiplayer) grid.append(block('Multiplayer', c.multiplayer));
+      if (c.progression) grid.append(block('Progression', c.progression));
+      const facts = [['Players', c.players], ['Session', c.session], ['Controls', c.controls], ['Look', c.art]].filter(([, v]) => v);
+      if (facts.length) { const dl = mk('dl'); facts.forEach(([k, v]) => dl.append(mk('dt', '', k), mk('dd', '', v))); grid.append(block('At a glance', dl)); }
+      if (c.shorts_hook) grid.append(block('The 3-second hook for a short', c.shorts_hook));
+      if (c.first_build?.length) grid.append(block('First build (one day)', list(c.first_build)));
+      if (c.later?.length) grid.append(block('Later', list(c.later)));
+      if (c.risks?.length) grid.append(block('Risks', list(c.risks)));
+      body.append(grid);
+      const sc = mk('div', 'scores');
+      for (const [k, lab] of SC) { const s = mk('div', 'sc'); s.append(mk('b', '', r[k]), lab); sc.append(s); }
+      body.append(sc, block('Why the data likes it', mk('p', 'ev', r.evidence)));
+      if (r.elsewhere) body.append(block(`${r.group} on the other platforms`, mk('p', 'ev', r.elsewhere)));
+      if (refs.length) {
+        const lr = mk('div', 'linkrow'); refs.forEach((x) => lr.append(link(x.url, `${x.name} ↗`)));
+        const rs = mk('div', 'refs');
+        for (const x of refs) {
+          const shots = (x.imgs || []).map(safeUrl).filter(Boolean);
+          if (!shots.length) continue;
+          const box = mk('div', 'ref'); const t = mk('div', 'rt'); t.append(link(x.url, x.name)); if (x.reviews) t.append(mk('span', '', ` · ${fmtInt(num(x.reviews))} reviews`));
+          const strip = mk('div', 'shots');
+          shots.forEach((u) => { const a = mk('a'); const su = safeUrl(x.url); if (su) { a.href = su; a.target = '_blank'; a.rel = 'noopener'; } const im = mk('img'); im.src = u; im.alt = x.name; im.loading = 'lazy'; a.append(im); strip.append(a); });
+          box.append(t, strip); rs.append(box);
+        }
+        const g = mk('div'); g.append(lr, rs); body.append(block('Games to look at', g));
+      }
+      // iterate
+      const it = mk('div', 'iterate');
+      it.append(mk('div', 'lab', 'Your notes on this idea'));
+      const ta = mk('textarea'); ta.rows = 3; ta.placeholder = 'e.g. make it 2-player on one phone, darker theme, shorter rounds'; ta.value = store.get('notes:' + r.id, '');
+      ta.addEventListener('input', () => store.set('notes:' + r.id, ta.value));
+      const bar = mk('div', 'bar2');
+      for (const [k, label] of [['iterate', 'Iterate with Claude'], ['variants', '3 variants'], ['prototype', 'Prototype it']]) {
+        const b = mk('button', 'btn', label); b.type = 'button';
+        b.addEventListener('click', () => copy(PROMPTS[k](r, c, ta.value.trim()), b));
+        bar.append(b);
+      }
+      bar.append(mk('span', 'muted', 'Copies a prompt; paste it into Claude Code, where the game-scout skill updates this idea and rebuilds this page.'));
+      const pre = mk('pre', 'prompt'); pre.hidden = true;
+      it.append(ta, bar, pre);
+      let hist = [];
+      try { hist = JSON.parse(r.history_json || '[]'); } catch {}
+      if (hist.length) {
+        const hd = mk('details', 'hist'); hd.append(mk('summary', 'lab', `Earlier versions (${hist.length})`));
+        for (const h of [...hist].reverse()) { const p = mk('p', 'ev'); p.append(mk('b', '', `v${h.version} · ${h.idea} · ${h.total}/25: `), h.logline || h.pitch || ''); hd.append(p); }
+        body.append(hd);
+      }
+      body.append(it);
+      det.append(sum, body);
+      el.append(det);
+    }
+  });
+
+  // ---------- genre × platform heatmaps
+  dash.draw('heat', (el) => {
+    const STORES = ['Roblox', 'Google Play', 'App Store', 'Steam'];
+    const have = (DATA.platforms || []).map((x) => x.platform);
+    // "*web": every platform that isn't a store, so a newly added site shows up without editing the page
+    const PLATS = el.dataset.plats === '*web' ? have.filter((p) => !STORES.includes(p)) : (el.dataset.plats || '').split(',').filter((p) => have.includes(p));
+    const table = el.closest('table');
+    const head = table.querySelector('thead tr');
+    head.replaceChildren(mk('th', '', 'Kind of game'), ...PLATS.map((p) => mk('th', 'n', p)));
+    const all = DATA.genres || [];
+    const d = all.filter((r) => PLATS.includes(r.platform));
+    el.replaceChildren();
+    if (!d.length) { emptyRow(el, 2, 'No data for these platforms.'); return; }
+    const cell = new Map(d.map((r) => [r.platform + '|' + r.group, r]));
+    const groups = [...new Set(d.map((r) => r.group))].filter((g) => g !== 'Other');
+    const avg = (g) => d3.mean(PLATS, (p) => num(cell.get(p + '|' + g)?.share_pct) || 0);
+    groups.sort((a, b) => avg(b) - avg(a)); if (d.some((r) => r.group === 'Other')) groups.push('Other');
+    const max = d3.max(d, (r) => num(r.share_pct)) || 1;
+    for (const g of groups) {
+      const tr = el.insertRow(); tr.insertCell().textContent = g;
+      for (const p of PLATS) {
+        const td = tr.insertCell(); td.className = 'c';
+        const r = cell.get(p + '|' + g);
+        if (!r) { td.textContent = '—'; td.classList.add('muted'); continue; }
+        const v = num(r.share_pct);
+        td.style.background = `color-mix(in srgb, ${dash.colors[0]} ${Math.round(6 + 60 * Math.sqrt(v / max))}%, transparent)`;
+        td.append(mk('span', 'v', d3.format('.1f')(v) + '%'));
+        const bits = [];
+        if (r.new_share_pct !== '' && r.new_share_pct != null) bits.push(`new ${d3.format('.0f')(num(r.new_share_pct))}%`);
+        if (r.growth_30d_pct !== '' && r.growth_30d_pct != null) bits.push(`${pctTxt(r.growth_30d_pct)} 30d`);
+        if (bits.length) td.append(mk('small', '', bits.join(' · ')));
+        td.title = `${r.games} games · top: ${r.top_games}`;
+      }
+    }
+  });
+
+  // ---------- Steam
+  dash.draw('combos', (el) => {
+    const rows = (DATA.combos || []).slice(0, 20);
+    el.replaceChildren();
+    if (!rows.length) { el.append(mk('p', 'muted', 'Not enough Steam releases in this window to rank tag pairs.')); return; }
+    const avg = num(summary.hit_rate_pct);
+    const max = d3.max(rows, (r) => num(r.hit_rate_pct)) || 1;
+    for (const r of rows) {
+      const v = num(r.hit_rate_pct);
+      const row = mk('div', 'bar'); const lab = mk('div', 'lab', r.combo); const tr = mk('div', 'track');
+      const f = mk('div', 'fill'); f.style.width = (70 * v / max) + '%'; f.style.background = dash.colors[0];
+      const a = mk('div', 'avg'); a.style.left = (70 * avg / max) + '%';
+      const n = mk('div', 'num', `${d3.format('.1f')(v)}% · ${fmtInt(num(r.hits))} of ${fmtInt(num(r.releases))}`); n.style.left = (70 * v / max) + '%';
+      tr.append(f, a, n); row.append(lab, tr); el.append(row);
+    }
+  });
+  dash.draw('scatter', (el) => {
+    const rows = (DATA.tags || []).map((r) => ({ ...r, x: num(r.releases), y: num(r.hit_rate_pct), h: num(r.hits) })).filter((r) => r.x > 0);
+    el.replaceChildren();
+    if (!rows.length || !el.clientWidth) return;
+    const avg = num(summary.hit_rate_pct);
+    const W = Math.max(280, el.clientWidth - 32), H = Math.max(300, Math.min(460, W * 0.6));
+    const m = { t: 12, r: 16, b: 36, l: 44 };
+    const x = d3.scaleLog().domain(d3.extent(rows, (r) => r.x)).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.y) * 1.08 || 1]).nice().range([H - m.b, m.t]);
+    const r = d3.scaleSqrt().domain([0, d3.max(rows, (q) => q.h) || 1]).range([2, 14]);
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Steam tags: releases against breakout rate');
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110)), '~s'));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat((v) => v + '%'));
+    svg.selectAll('.domain, .tick line').style('stroke', 'var(--axis)');
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(avg)).attr('y2', y(avg)).style('stroke', 'var(--muted)').style('stroke-dasharray', '4 3');
+    svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Releases (log scale)');
+    const tip = mk('div', 'tip'); tip.hidden = true; el.append(tip);
+    svg.append('g').selectAll('circle').data(rows).join('circle')
+      .attr('cx', (q) => x(q.x)).attr('cy', (q) => y(q.y)).attr('r', (q) => r(q.h))
+      .style('fill', (q) => (q.broad === 'yes' ? 'var(--muted)' : dash.colors[0])).style('fill-opacity', 0.55).style('stroke', (q) => (q.broad === 'yes' ? 'var(--muted)' : dash.colors[0]))
+      .on('pointerenter pointermove', (ev, q) => {
+        tip.replaceChildren(mk('b', '', q.tag), mk('br'), `${d3.format('.1f')(q.y)}% break out · ${fmtInt(q.h)} of ${fmtInt(q.x)} games`, mk('br'), `Breakouts' revenue (est.) ${money(num(q.hit_revenue))}`);
+        tip.hidden = false; const [px, py] = d3.pointer(ev, el);
+        tip.style.left = Math.max(0, Math.min(px + 12, el.clientWidth - 250)) + 'px'; tip.style.top = (py + 12) + 'px';
+      }).on('pointerleave', () => { tip.hidden = true; });
+    const placed = [];
+    const minX = d3.quantile(rows.map((q) => q.x).sort(d3.ascending), 0.5);
+    const lab = rows.filter((q) => q.broad !== 'yes' && q.x >= minX).sort((a, b) => b.y - a.y).filter((q) => {
+      const lx = x(q.x) + r(q.h) + 3, ly = y(q.y) + 4, lw = 6.2 * q.tag.length;
+      if (lx + lw > W - 4) return false;
+      if (placed.some((p) => Math.abs(p.y - ly) < 13 && lx < p.x + p.w + 4 && p.x < lx + lw + 4)) return false;
+      placed.push({ x: lx, y: ly, w: lw }); return true;
+    }).slice(0, W < 500 ? 5 : 10);
+    svg.append('g').selectAll('text').data(lab).join('text').attr('x', (q) => x(q.x) + r(q.h) + 3).attr('y', (q) => y(q.y) + 4).text((q) => q.tag);
+  });
+  const hitsRows = () => filter('hits', bySelect(DATA.hits || [], document.getElementById('sort')?.value || 'reviews'));
+  dash.draw('count', (el) => { el.textContent = countText(hitsRows(), 150); });
+  dash.draw('hitsTable', (el) => {
+    const rows = sortH('hits', hitsRows());
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 9, 'No games match.'); return; }
+    for (const r of rows.slice(0, 150)) {
+      const tr = el.insertRow();
+      const n = tr.insertCell(); n.append(link(r.url, r.name)); if (r.blurb) n.title = r.blurb;
+      tr.insertCell().textContent = r.released;
+      const c = (v, cls = 'n') => { const td = tr.insertCell(); td.className = cls; td.textContent = v; };
+      c(fmtInt(num(r.reviews))); c(r.positive_pct ? r.positive_pct + '%' : '—');
+      c(num(r.price) > 0 ? '$' + d3.format('.2f')(num(r.price)) : 'Free'); c(num(r.est_revenue) > 0 ? money(num(r.est_revenue)) : '—');
+      c(r.team, ''); c(r.multiplayer, ''); c(r.tags, 'muted');
+    }
+  });
+
+  // ---------- Roblox
+  dash.draw('rstyles', (el) => {
+    const all = DATA.roblox_styles || [];
+    const rows = sortH('rstyles', filter('rstyles', all));
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 8, 'No kinds of game match.'); return; }
+    const max = d3.max(all, (r) => num(r.share_pct)) || 1;
+    for (const r of rows) {
+      const tr = el.insertRow();
+      const rk = tr.insertCell(); rk.className = 'n'; rk.textContent = r.rank;
+      const s = tr.insertCell(); s.append(mk('div', '', r.style), mk('div', 'muted', r.group));
+      const p = tr.insertCell(); p.className = 'n'; p.textContent = short(num(r.players_now));
+      const sh = tr.insertCell(); sh.className = 'n'; const v = num(r.share_pct);
+      sh.style.background = `color-mix(in srgb, ${dash.colors[0]} ${Math.round(6 + 60 * Math.sqrt(v / max))}%, transparent)`; sh.textContent = d3.format('.1f')(v) + '%';
+      const g = tr.insertCell(); g.className = 'n'; g.textContent = pctTxt(r.growth_30d_pct); if (Number.isFinite(num(r.growth_30d_pct))) g.classList.add(num(r.growth_30d_pct) >= 0 ? 'up' : 'down');
+      const nw = tr.insertCell(); nw.className = 'n'; nw.textContent = r.new_share_pct !== '' ? d3.format('.0f')(num(r.new_share_pct)) + '%' : '—';
+      const gm = tr.insertCell(); gm.className = 'n'; gm.textContent = r.games;
+      const tg = tr.insertCell(); let top = []; try { top = JSON.parse(r.top_json || '[]'); } catch {}
+      top.forEach((x, i) => { if (i) tg.append(mk('span', 'muted', ' · ')); tg.append(link(x.url, x.name), mk('span', 'muted', ` ${short(num(x.players))}`)); });
+    }
+  });
+  const rgRows = () => filter('rgames', bySelect(DATA.roblox_games || [], document.getElementById('gsort')?.value || 'players_now'));
+  dash.draw('gcount', (el) => { el.textContent = countText(rgRows(), 200); });
+  dash.draw('rgames', (el) => {
+    const rows = sortH('rgames', rgRows());
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 8, 'No games match.'); return; }
+    for (const r of rows.slice(0, 200)) {
+      const tr = el.insertRow();
+      const n = tr.insertCell(); n.append(link(r.url, r.name)); if (r.creator) n.append(mk('div', 'muted', r.creator));
+      tr.insertCell().textContent = r.style || '—';
+      const p = tr.insertCell(); p.className = 'n'; p.textContent = short(num(r.players_now));
+      const g = tr.insertCell(); g.className = 'n'; g.textContent = pctTxt(r.growth_30d_pct); if (Number.isFinite(num(r.growth_30d_pct))) g.classList.add(num(r.growth_30d_pct) >= 0 ? 'up' : 'down');
+      const v = tr.insertCell(); v.className = 'n'; v.textContent = short(num(r.visits));
+      tr.insertCell().textContent = r.created || '—';
+      const l = tr.insertCell(); l.className = 'n'; l.textContent = r.like_pct !== '' ? r.like_pct + '%' : '—';
+      const m = tr.insertCell(); m.className = 'n'; m.textContent = r.max_players || '—';
+    }
+  });
+
+  // ---------- new and already big
+  const riRows = () => filter('rising', DATA.rising || []);
+  dash.draw('rcount', (el) => { el.textContent = countText(riRows(), 1e9); });
+  dash.draw('risingTable', (el) => {
+    const rows = sortH('rising', riRows());
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 8, 'No games match.'); return; }
+    for (const r of rows) {
+      const tr = el.insertRow();
+      const n = tr.insertCell(); n.append(link(r.url, r.name)); if (r.by) n.append(mk('div', 'muted', r.by));
+      tr.insertCell().textContent = r.platform;
+      const g = tr.insertCell(); g.append(mk('div', '', r.genre), mk('div', 'muted', r.group));
+      tr.insertCell().textContent = r.released;
+      const m = tr.insertCell(); m.className = 'n'; m.append(mk('div', '', short(num(r.metric))), mk('div', 'muted', r.metric_label));
+      const pd = tr.insertCell(); pd.className = 'n'; pd.textContent = r.per_day !== '' ? short(num(r.per_day)) : '—';
+      const gr = tr.insertCell(); gr.className = 'n'; gr.textContent = pctTxt(r.growth_30d_pct); if (Number.isFinite(num(r.growth_30d_pct))) gr.classList.add(num(r.growth_30d_pct) >= 0 ? 'up' : 'down');
+      tr.insertCell().textContent = r.multiplayer || '—';
+    }
+  });
+
+  // ---------- web portals
+  dash.draw('webNew', (el) => {
+    const d = DATA.web || [];
+    el.replaceChildren();
+    const sites = [...new Set(d.filter((r) => r.is_new === 'yes' && r.plays !== '').map((r) => r.site))];
+    if (!sites.length) { el.append(mk('p', 'muted', 'No new games with play counts in this run.')); return; }
+    for (const s of sites) {
+      const box = mk('div', 'card wsite'); box.append(mk('div', 'wh', s));
+      const ol = mk('ol');
+      d.filter((x) => x.site === s && x.is_new === 'yes' && x.plays !== '').sort((a, b) => num(b.plays) - num(a.plays)).slice(0, 8).forEach((r) => {
+        const li = mk('li'); li.append(link(r.url, r.name), mk('span', 'muted', ` · ${short(num(r.plays))} plays · ${r.genre}${r.multiplayer === 'yes' ? ' · MP' : ''}`)); ol.append(li);
+      });
+      box.append(ol); el.append(box);
+    }
+  });
+  const rate = (r) => { const m = String(r.rating).match(/^([\d.]+)(\/10|\/5|%)/); return !m ? -1 : m[2] === '%' ? num(m[1]) / 10 : m[2] === '/5' ? num(m[1]) * 2 : num(m[1]); };
+  const webRows = () => {
+    const s = document.getElementById('wsort')?.value || 'plays';
+    const rows = filter('web', DATA.web || []).filter((r) => !document.getElementById('wnew')?.checked || r.is_new === 'yes');
+    return rows.sort(s === 'rating' ? (a, b) => rate(b) - rate(a) : s === 'likes' ? (a, b) => (num(b.likes) || 0) - (num(a.likes) || 0) : (a, b) => (num(b.plays) || -1) - (num(a.plays) || -1) || num(a.site_rank) - num(b.site_rank));
+  };
+  document.getElementById('wnew')?.addEventListener('change', () => redraw('web'));
+  dash.draw('wcount', (el) => { el.textContent = countText(webRows(), 200); });
+  dash.draw('webTable', (el) => {
+    const rows = sortH('web', webRows());
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 7, 'No games match.'); return; }
+    for (const r of rows.slice(0, 200)) {
+      const tr = el.insertRow();
+      const n = tr.insertCell(); n.append(link(r.url, r.name)); if (r.is_new === 'yes') n.append(mk('span', 'muted', ' · new'));
+      tr.insertCell().textContent = r.site;
+      const g = tr.insertCell(); g.append(mk('div', '', r.genre), mk('div', 'muted', r.group));
+      const p = tr.insertCell(); p.className = 'n'; p.textContent = r.plays !== '' ? short(num(r.plays)) : r.site_rank ? `#${r.site_rank} on site` : '—';
+      const ra = tr.insertCell(); ra.className = 'n'; ra.textContent = r.rating || '—';
+      const l = tr.insertCell(); l.className = 'n'; l.textContent = r.likes !== '' ? short(num(r.likes)) : '—';
+      tr.insertCell().textContent = r.multiplayer || '—';
+    }
+  });
+
+  // ---------- what was read
+  dash.draw('sources', (el) => {
+    el.replaceChildren();
+    for (const p of DATA.platforms || []) {
+      const tr = el.insertRow();
+      tr.insertCell().textContent = p.platform;
+      const g = tr.insertCell(); g.className = 'n'; g.textContent = fmtInt(num(p.games));
+      tr.insertCell().textContent = p.metric;
+      tr.insertCell().textContent = p.source;
+      tr.insertCell().textContent = (p.at || '').slice(0, 10);
+    }
+  });
+
+  Object.keys(dash.fns).forEach((n) => dash.draw(n));
+})();

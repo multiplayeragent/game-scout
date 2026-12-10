@@ -1,0 +1,57 @@
+# Game Scout
+
+A skill for Claude that does market research before you build a game. It reads what players are playing right now on Steam, Roblox, the App Store, Google Play and the big browser game sites, finds the kinds of games that are growing or breaking out, writes a shortlist of complete game concepts you could prototype in a day, and gives you your own research dashboard: one HTML file with filters, sortable tables and a notes box on every concept to iterate on it with Claude.
+
+Every source is free and public. No accounts, API keys or logins.
+
+<!-- VIDEO_LINK and GUIDE_LINK: add before publishing -->
+
+## What you get
+
+- **The shortlist:** 6–10 full game concepts, each with a core loop, how the multiplayer works, progression, controls, look, the 3-second hook for a short, a first build small enough for one day, risks, the numbers behind it, and screenshots of the games to look at.
+- **Steam:** which tag pairs break out most often, a map of crowded and open tags, and every breakout game with estimated revenue.
+- **Roblox:** the top 20 kinds of game by players online now, how each changed over 30 days, and every game on Roblox's discovery lists.
+- **Mobile:** the top charts per game category on the App Store and Google Play.
+- **Web:** CrazyGames, Y8, Playgama, PlayDrop and Poki, with the new games that are already big.
+- **Iterate from the page:** write notes on a concept, then copy a prompt to rewrite it, make 3 variants, or build a playable prototype.
+
+## Install
+
+You need [Node.js](https://nodejs.org) 18 or newer.
+
+**Claude Code:** copy the `game-scout` folder into `~/.claude/skills/` (for all your projects) or into `.claude/skills/` inside a project.
+
+```bash
+git clone https://github.com/multiplayeragent/game-scout.git
+cp -r game-scout/game-scout ~/.claude/skills/
+```
+
+Other agents that read skill folders (a `SKILL.md` with scripts beside it) can use the same folder.
+
+## Use it
+
+Ask Claude something like:
+
+- "What kind of game should I build next? Use Game Scout."
+- "Run a full Game Scout scan, I want to make a co-op game for Steam."
+- "What's growing on Roblox right now? Give me 5 game ideas I could prototype this week."
+- "Refresh my Game Scout data and tell me what changed since last week."
+
+A quick run takes about 40 minutes the first time; a full run (a year of Steam releases and every list page) about 3 hours. Reruns within a few days reuse cached details and are much faster, and each run keeps a dated snapshot so you can see trends.
+
+## Add your own sources
+
+The dashboard is yours to extend. `game-scout/references/add-a-source.md` shows how to add any site with public numbers; the analysis and the page pick it up automatically.
+
+## Credits and notes
+
+- Roblox player history: [RoWatcher (rowatcher.com)](https://rowatcher.com), CC BY 4.0.
+- Steam details: the Steam store and [SteamSpy](https://steamspy.com).
+- The collectors are deliberately slow and polite to the sites they read. Please keep them that way.
+- The concept scores are Claude's judgment, not data, and the dashboard says so.
+
+Made by [Multiplayer Agent](https://multiplayeragent.com). Built a concept you like? Multiplayer Agent makes a browser game online multiplayer without writing a server.
+
+## License
+
+MIT

@@ -1,0 +1,10 @@
+{
+  "name": "game-scout-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Collectors and dashboard builder for the game-scout skill",
+  "dependencies": {
+    "d3": "^7.9.0",
+    "google-play-scraper": "^10.1.4"
+  }
+}

@@ -1,0 +1,86 @@
+// The shortlist: Claude writes data/ideas.json (ideas, evidence, scores); this script adds each
+// reference game's link and screenshots, and the idea's genre group numbers on the other platforms.
+// Input  data/ideas.json: { "ideas": [ { id, version, parent, idea, combo, group, pitch, evidence,
+//          concept: { logline, players, session, core_loop[], multiplayer, progression, controls, art,
+//                     shorts_hook, first_build[], later[], risks[] },
+//          refs: ["Steam game name" | { name, url }], demand, gap, buildable, hook, mp_twist, history[] } ] }
+// (references/concepts.md describes each field.)
+// Usage: node ideas/build.mjs → out/ideas.csv (+ data/refs.json cache)
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+
+const UA = { 'user-agent': 'Mozilla/5.0 game-research' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const read = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
+const src = read('data/ideas.json');
+if (!src?.ideas?.length) { console.error('data/ideas.json is missing or has no ideas'); process.exit(1); }
+
+const parseCsv = (p) => {
+  if (!existsSync(p)) return [];
+  const lines = readFileSync(p, 'utf8').trim().split('\n');
+  const head = lines.shift().split(',');
+  return lines.map((l) => { const c = l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map((x) => x.replace(/,$/, '').replace(/^"|"$/g, '').replace(/""/g, '"')); return Object.fromEntries(head.map((h, i) => [h, c[i]])); });
+};
+const genres = parseCsv('out/genres.csv');
+const steamGames = read('data/steam-releases.json')?.games || [];
+const norm = (s) => String(s).toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]/g, '').trim();
+
+const cache = read('data/refs.json') || {};
+async function steamRef(name) {
+  if (cache[name]) return cache[name];
+  let appid = steamGames.filter((g) => norm(g.name).startsWith(norm(name))).sort((a, b) => b.reviews - a.reviews)[0]?.appid;
+  if (!appid) {
+    const r = await fetch(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(name)}&cc=us&l=en`, { headers: UA });
+    appid = r.ok ? (await r.json()).items?.[0]?.id : null;
+  }
+  if (!appid) { console.log('not found on Steam:', name); return null; }
+  const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${appid}&cc=us&l=en`, { headers: UA });
+  const d = r.ok ? (await r.json())?.[appid]?.data || {} : {};
+  const reviews = steamGames.find((g) => g.appid === appid)?.reviews ?? null;
+  cache[name] = { name: d.name || name, url: `https://store.steampowered.com/app/${appid}`, reviews,
+    imgs: [d.header_image, ...(d.screenshots || []).slice(0, 3).map((s) => s.path_thumbnail)].filter(Boolean) };
+  await sleep(1200);
+  return cache[name];
+}
+
+// any other game page: its link-preview image (og:image), which most stores and game sites publish
+async function pageImage(url) {
+  const key = 'img:' + url;
+  if (cache[key] !== undefined) return cache[key];
+  let img = null;
+  try {
+    const r = await fetch(url, { headers: UA, redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    const h = r.ok ? await r.text() : '';
+    img = h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1] || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i)?.[1] || null;
+    if (img) img = img.replace(/&amp;/g, '&');
+    if (img && !/^https?:\/\//.test(img)) img = null;
+  } catch {}
+  cache[key] = img;
+  await sleep(800);
+  return img;
+}
+
+const rows = [];
+for (const x of src.ideas) {
+  const refs = [];
+  for (const ref of x.refs || []) {
+    if (typeof ref === 'string') { const r = await steamRef(ref); if (r) refs.push(r); }
+    else if (ref?.name) {
+      const imgs = ref.imgs?.length ? ref.imgs : ref.url ? [await pageImage(ref.url)].filter(Boolean) : [];
+      refs.push({ name: ref.name, url: ref.url || '', reviews: ref.reviews ?? null, imgs });
+    }
+  }
+  const elsewhere = genres.filter((g) => g.group === x.group && g.platform !== 'Steam' && Number(g.share_pct) >= 1)
+    .map((g) => `${g.platform}: ${g.share_pct}% of players${g.growth_30d_pct ? `, ${Number(g.growth_30d_pct) > 0 ? '+' : ''}${g.growth_30d_pct}% in 30 days` : ''}${g.new_share_pct ? `, ${g.new_share_pct}% to games under 6 months old` : ''}`).join(' · ');
+  const n = (k) => Number(x[k]) || 0;
+  rows.push({ ...x, version: x.version || 1, parent: x.parent || '', concept_json: JSON.stringify(x.concept || {}),
+    history_json: JSON.stringify((x.history || []).map((h) => ({ version: h.version || 1, idea: h.idea, pitch: h.pitch, logline: h.concept?.logline || '', total: ['demand', 'gap', 'buildable', 'hook', 'mp_twist'].reduce((s, k) => s + (Number(h[k]) || 0), 0) }))), refs_json: JSON.stringify(refs), elsewhere,
+    references: refs.map((q) => q.name + (q.reviews ? ` (${(q.reviews / 1000).toFixed(1)}k reviews)` : '')).join(', '),
+    total: n('demand') + n('gap') + n('buildable') + n('hook') + n('mp_twist') });
+}
+writeFileSync('data/refs.json', JSON.stringify(cache, null, 1));
+// ties: higher demand first, then the stronger hook
+rows.sort((a, b) => b.total - a.total || (Number(b.demand) || 0) - (Number(a.demand) || 0) || (Number(b.hook) || 0) - (Number(a.hook) || 0)).forEach((r, i) => { r.rank = i + 1; });
+const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total'];
+const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+writeFileSync('out/ideas.csv', [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\n') + '\n');
+console.log(rows.map((r) => `${r.rank}. ${r.idea} (${r.total}/25)`).join('\n'));
