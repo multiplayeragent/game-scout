@@ -4,7 +4,7 @@ A skill for Claude that does market research before you build a game. It reads w
 
 Every source is free and public. No accounts, API keys or logins.
 
-<!-- VIDEO_LINK and GUIDE_LINK: add before publishing -->
+Watch the video: [The New Rules of Indie Game Development](https://youtu.be/g7a0_Sn-0gI). Read the guide: [How to validate a game idea](https://multiplayeragent.com/guides/validate-a-game-idea).
 
 ## What you get
 
