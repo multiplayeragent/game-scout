@@ -1,7 +1,7 @@
 // Pass 1: every game released on Steam in the last N days, from the store search
 // (newest first). Keeps appid, name, release date, price, review count, tag ids.
 // Usage: node steam/collect.mjs [days=365]  → data/steam-releases.json
-import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, existsSync, readFileSync, statSync } from 'node:fs';
 
 const DAYS = Number(process.argv[2] || 365);
 const cutoff = Date.now() - DAYS * 864e5;
@@ -39,7 +39,9 @@ function parse(html) {
 // resume from a partial run
 mkdirSync('data', { recursive: true });
 const PART = 'data/steam-releases.partial.json';
-const prev = existsSync(PART) ? JSON.parse(readFileSync(PART, 'utf8')) : { next: 0, out: [] };
+// a partial file from a run that stopped more than a day ago would resume an old list: start over
+const fresh = existsSync(PART) && Date.now() - statSync(PART).mtimeMs < 864e5;
+const prev = fresh ? JSON.parse(readFileSync(PART, 'utf8')) : { next: 0, out: [] };
 const out = prev.out;
 const seen = new Set(out.map((x) => x.appid));
 let oldRun = 0;

@@ -6,8 +6,9 @@
 <title>Game Scout: what to build next</title>
 <style>
   :root { --bg: #faf9f5; --panel: #ffffff; --fg: #1f1e1b; --muted: #6f6c64; --line: #e4e1d8; --ok: #2f7d4f; --bad: #b5452f; --axis: #b9b5aa; --accent: #c4623d;
-    --r: 8px; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --serif: ui-serif, Georgia, "Times New Roman", serif; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1c1b19; --panel: #252420; --fg: #ece9e1; --muted: #a29e93; --line: #3a3833; --ok: #6cc08b; --bad: #e0795f; --axis: #5b5850; } }
+    --r: 8px; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --serif: ui-serif, Georgia, "Times New Roman", serif; color-scheme: light; }
+  /* dark: set by the Light / Dark / Auto switch (Auto follows the system) */
+  :root[data-theme="dark"] { --bg: #1c1b19; --panel: #252420; --fg: #ece9e1; --muted: #a29e93; --line: #3a3833; --ok: #6cc08b; --bad: #e0795f; --axis: #5b5850; color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--sans); }
   .gs { max-width: 1240px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 28px; }
@@ -91,14 +92,95 @@
   .wsite .wh { font-weight: 600; margin-bottom: 4px; } .wsite ol { margin: 0; padding-left: 1.3em; font-size: 13px; } .wsite li { margin: 3px 0; }
   .up { color: var(--ok); } .down { color: var(--bad); }
   #method { font-size: 13px; color: var(--muted); } #method li { margin: 4px 0; }
+  /* runs, sub-reports, theme */
+  .runbar, .focusbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 13px; }
+  .runbar label { display: flex; gap: 6px; align-items: center; }
+  .runbar select, .focusbar select, .focusbar input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--fg); }
+  .focusbar { padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .focusbar input { min-width: 220px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .rchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .rchip { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .rchip.on { border-color: var(--accent); }
+  .rchip button { font: inherit; font-size: 12px; border: 0; background: var(--bg); color: var(--fg); cursor: pointer; padding: 2px 8px; }
+  .rchip .x { color: var(--muted); padding: 2px 7px 2px 2px; }
+  .theme { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-left: auto; }
+  .theme button { font: inherit; font-size: 13px; border: 0; background: var(--bg); color: var(--muted); padding: 4px 10px; cursor: pointer; }
+  .theme button[aria-pressed="true"] { background: var(--panel); color: var(--fg); font-weight: 600; }
+  .report { display: grid; gap: 12px; border-color: var(--accent); }
+  .report .rhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
+  .report h2 { font: 400 1.6rem/1.2 var(--serif); }
+  .report .k { font-size: 12px; color: var(--muted); }
+  .report .sub { margin: 0; }
+  .ractions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rtiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .rtiles .wide { grid-column: 1 / -1; }
+  .shares { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-top: 4px; }
+  .delta { font-size: 12px; }
+  .writeups ul { margin: 4px 0 0; padding-left: 1.2em; font-size: 13px; }
+  .chg { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .chgc .wh { font-weight: 600; margin-bottom: 4px; }
+  .chgc ol { margin: 0; padding-left: 1.3em; font-size: 13px; } .chgc li { margin: 3px 0; }
+  .chgc .muted { font-size: 13px; }
+  #trend tr.cur td { font-weight: 600; }
 </style>
+<script>
+  // theme: "auto" follows the system; the choice is kept in this browser
+  (() => {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    let pick = 'auto';
+    try { pick = JSON.parse(localStorage.getItem('gs:theme')) || 'auto'; } catch {}
+    const apply = () => { document.documentElement.dataset.theme = pick === 'auto' ? (mq.matches ? 'dark' : 'light') : pick; };
+    apply();
+    mq.addEventListener('change', apply);
+    window.gsTheme = (p) => { if (p) { pick = p; try { localStorage.setItem('gs:theme', JSON.stringify(p)); } catch {} apply(); } return pick; };
+  })();
+</script>
 </head>
 <body>
 <div class="gs">
   <header>
     <h1>Game Scout: what to build next</h1>
     <p class="lede">Which kinds of games are winning players right now, which new games are already big, and a shortlist of game concepts to prototype. Built <span data-draw="meta" data-key="built"></span> from <span data-draw="meta" data-key="games"></span> games on <span data-draw="meta" data-key="platforms"></span>.</p>
+    <div class="runbar">
+      <span>Run <b id="runName"></b></span>
+      <label>compared with <select id="vsSel" aria-label="Run to compare with"></select></label>
+      <button type="button" class="btn" id="refreshBtn">Refresh data</button>
+      <span class="muted" id="refreshNote"></span>
+      <span class="theme" role="group" aria-label="Theme">
+        <button type="button" data-theme="light" aria-pressed="false">Light</button>
+        <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-theme="auto" aria-pressed="false">Auto</button>
+      </span>
+    </div>
+    <pre class="prompt" id="refreshPrompt" hidden></pre>
+    <div class="focusbar">
+      <b>Sub-report</b>
+      <select id="focusKind" aria-label="Focus on"><option value="group">Kind of game</option><option value="tag">Steam tag</option><option value="word">Search word</option></select>
+      <input id="focusValue" list="focusList" placeholder="Pick a kind of game" aria-label="What to focus on" autocomplete="off">
+      <datalist id="focusList"></datalist>
+      <button type="button" class="btn" id="focusGo">Run report</button>
+      <span class="rchips" id="savedReports"></span>
+    </div>
   </header>
+
+  <section id="report" hidden>
+    <div class="card report">
+      <div class="rhead">
+        <div><div class="k" id="repKind"></div><h2 id="repTitle"></h2></div>
+        <div class="ractions">
+          <button type="button" class="btn" id="repSave">Save report</button>
+          <button type="button" class="btn" id="repWrite">Copy write-up prompt</button>
+          <button type="button" class="btn" id="repClear">Show everything</button>
+        </div>
+      </div>
+      <p class="sub">Every section of the page now shows only this slice: the shortlist, Steam tags and breakouts, Roblox, new games, the web sites and what changed. Steam breakouts get their kind of game from their tags, so a kind-of-game report on Steam is approximate. The breakout table lists games whose top five tags match, so for a tag it can list fewer games than the tile counts.</p>
+      <p class="sub" id="repCopied" hidden>Write-up prompt copied. Paste it into Claude: it reads this slice from the workspace, writes the report into the workspace's reports folder, and rebuilds this page so the report is linked here.</p>
+      <pre class="prompt" id="repPrompt" hidden></pre>
+      <div class="rtiles" id="repTiles"></div>
+      <div class="writeups" id="repWriteups"></div>
+    </div>
+  </section>
 
   <section class="tiles" data-need="summary">
     <div class="card tile"><div class="k">Steam games released in the window</div><div class="v" data-draw="meta" data-key="releases"></div></div>
@@ -106,6 +188,17 @@
     <div class="card tile"><div class="k">Breakout rate, all games</div><div class="v" data-draw="meta" data-key="hit_rate_pct"></div></div>
     <div class="card tile"><div class="k">Breakouts that self-published</div><div class="v" data-draw="meta" data-key="self_published_hits"></div></div>
   </section>
+
+  <section id="changes"><details class="sec" open>
+    <summary><h2>What changed between runs</h2><span class="peek" id="chgPeek"></span></summary>
+    <p class="sub" id="chgSub"></p>
+    <div class="chg" id="chgBody"></div>
+    <h3 class="h3" id="trendTitle">Headline numbers by run</h3>
+    <div class="tablewrap"><table id="trend">
+      <thead><tr><th>Run</th><th class="n">Steam releases</th><th class="n">Steam breakouts</th><th class="n">Breakout rate</th><th class="n">Breakouts' revenue (est.)</th><th class="n">Roblox games</th><th class="n">Roblox players now</th><th class="n">Web games</th><th class="n">Web plays</th><th class="n">New &amp; big</th><th class="n">Ideas</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </details></section>
 
   <section id="shortlist"><details class="sec" open>
     <summary><h2>The shortlist: game concepts to prototype</h2></summary>
@@ -232,12 +325,13 @@
       <li>Roblox: every game on Roblox's discovery lists for 4 devices and 8 countries, with players, visits, creation date and genre from Roblox's public games API. Player history comes from <a href="https://rowatcher.com" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, CC BY 4.0. A game's creation date can be older than its launch.</li>
       <li>Google Play and App Store: the US top free and top grossing charts in each game category. The App Store shows no downloads, so its rating count stands in for players. Mobile charts are bought with ads as much as earned.</li>
       <li>Kinds of game are a rough grouping of each platform's own genre names, so a cell compares like with like only roughly.</li>
-      <li>The numbers are one reading. Rerun weekly and the snapshots in data/snapshots turn them into trends.</li>
+      <li>Each run is saved in the workspace's history folder. The page compares this run with an earlier one and shows the headline numbers of every run; a quick run reads 90 days of Steam and a full run a year, so compare runs of the same kind.</li>
     </ul>
   </details>
 </div>
 <script>/*__D3__*/</script>
 <script>/*__DATA__*/</script>
 <script>/*__APP__*/</script>
+<script>/*__HISTORY__*/</script>
 </body>
 </html>

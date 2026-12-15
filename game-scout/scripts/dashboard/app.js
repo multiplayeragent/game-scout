@@ -416,5 +416,7 @@
     }
   });
 
-  Object.keys(dash.fns).forEach((n) => dash.draw(n));
+  // history.js narrows window.GS_DATA to a sub-report's slice, then calls this
+  window.gsRedrawAll = () => Object.keys(dash.fns).forEach((n) => dash.draw(n));
+  window.gsRedrawAll();
 })();

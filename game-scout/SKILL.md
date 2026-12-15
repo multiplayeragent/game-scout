@@ -11,7 +11,7 @@ All sources are free and public: no accounts, keys or logins. If the user offers
 
 ## The workspace
 
-Everything a run produces lives in one folder (the workspace): `data/` holds raw collections and caches, `out/` the CSVs and `out/game-scout.html`. Use an existing workspace if the user has one (look for a folder with `data/last-run.json`, often named `game-scout`); otherwise create `game-scout/` in the current directory. Run every script **from inside the workspace**, since they read and write `data/` and `out/` relative to it. Scripts live in this skill's `scripts/` folder; below, `$S` means that folder's absolute path.
+Everything a run produces lives in one folder (the workspace): `data/` holds raw collections and caches, `out/` the CSVs and `out/game-scout.html`, `history/<run id>/` a copy of every run's CSVs (the id is the run's date, `-2` and so on for a second run that day), and `reports/` the sub-report write-ups. Use an existing workspace if the user has one (look for a folder with `data/last-run.json`, often named `game-scout`); otherwise create `game-scout/` in the current directory. Run every script **from inside the workspace**, since they read and write `data/` and `out/` relative to it. Scripts live in this skill's `scripts/` folder; below, `$S` means that folder's absolute path.
 
 ## Workflow 1: a research run
 
@@ -24,7 +24,7 @@ Everything a run produces lives in one folder (the workspace): `data/` holds raw
 
 2. **Collect.** From the workspace run `node "$S/run.mjs" quick` (or `full`, plus `--only …`). Run it in the background if your environment allows, and tell the user roughly how long it takes. The first run installs the scripts' two npm packages. Steps are paced politely, cache their work, and resume if rerun, so if something times out just run the same command again. A failing source is reported and skipped; the rest still run. When it finishes, read `data/last-run.json` for what worked.
 
-3. **Read the results.** The CSVs in `out/` are what the dashboard shows. Read them with `node "$S/query.mjs" out/<file>.csv --where … --sort … --limit …` rather than printing whole files (`hits.csv`, `roblox_games.csv` and `web.csv` run to thousands of rows, and their text fields contain quoted commas). `references/columns.md` says what every column means; read it before quoting a number. Start from the user's focus: if they want a solo browser game, a hot Steam pair that needs an open world is context, not a candidate. Look for:
+3. **Read the results.** The CSVs in `out/` are what the dashboard shows. Read them with `node "$S/query.mjs" out/<file>.csv --where … --sort … --limit …` (add `--focus group:"Tycoon & idle"`, `--focus tag:Roguelike` or `--focus word:fishing` to keep only one slice, matched the same way as the page's sub-reports) rather than printing whole files (`hits.csv`, `roblox_games.csv` and `web.csv` run to thousands of rows, and their text fields contain quoted commas). `references/columns.md` says what every column means; read it before quoting a number. Start from the user's focus: if they want a solo browser game, a hot Steam pair that needs an open world is context, not a candidate. Look for:
    - `summary.csv` and `combos.csv`: Steam's overall breakout rate and the tag pairs that beat it most (with how many releases, so you can tell a lead from noise).
    - `tags.csv`: tags with many breakouts but few releases (open ground) against crowded ones.
    - `roblox_styles.csv`: the top 20 kinds of Roblox game by players now, 30-day change, and how much goes to games under 6 months old (a sign newcomers can still win).
@@ -34,7 +34,7 @@ Everything a run produces lives in one folder (the workspace): `data/` holds raw
 
 4. **Write the shortlist.** Write `data/ideas.json` with 6–10 complete game concepts, following `references/concepts.md` (read it first; it has the format, the quality bar and the scoring). Each concept must be grounded in specific numbers from step 3, and must be a game someone could start building tomorrow, not a genre label. Respect the user's focus. If a `data/ideas.json` already exists, keep the ideas the user picked or iterated on and replace the rest.
 
-5. **Build.** From the workspace: `node "$S/ideas/build.mjs"` (adds links, screenshots and cross-platform numbers to each idea; plain-string refs are looked up on Steam, so this needs the network: with no network, give refs as `{ "name", "url" }`), then `node "$S/dashboard/build.mjs"`. Open `out/game-scout.html` in the user's browser (Windows `start "" "out\game-scout.html"`, macOS `open out/game-scout.html`, Linux `xdg-open out/game-scout.html`).
+5. **Build.** From the workspace: `node "$S/ideas/build.mjs"` (adds links, screenshots and cross-platform numbers to each idea; plain-string refs are looked up on Steam, so this needs the network: with no network, give refs as `{ "name", "url" }`), then `node "$S/dashboard/build.mjs"` (it also saves `out/*.csv` into this run's `history/` folder and embeds the 8 most recent earlier runs so the page can compare them offline; `--history N` changes how many). Open `out/game-scout.html` in the user's browser (Windows `start "" "out\game-scout.html"`, macOS `open out/game-scout.html`, Linux `xdg-open out/game-scout.html`).
 
 6. **Report.** In a few lines: the biggest findings with numbers, the top 3 concepts in one line each, and where the dashboard is. Mention that each concept on the page has a notes box and buttons that copy a prompt to iterate on it, make variants or prototype it. If this session can publish HTML pages (for example a claude.ai artifacts tool), offer to publish the dashboard so they can open it anywhere; the file is self-contained, so it can be shared as it is.
 
@@ -48,9 +48,20 @@ The dashboard's buttons copy prompts that start "Use the game-scout skill to ite
 - Then run `ideas/build.mjs` and `dashboard/build.mjs` again and tell the user to reload the page. Picks and notes live in their browser, keyed by idea id, so they survive rebuilds.
 - **Prototype:** build only the concept's "first build" list as a single HTML file the user can open and play. If the concept is multiplayer and the session has the Multiplayer Agent tools or the make-it-multiplayer skill, use them to make it multiplayer and get a share link; otherwise build it local and mention that multiplayeragent.com can make it online multiplayer without writing a server.
 
-## Workflow 3: refresh
+## Workflow 3: refresh and compare runs
 
-Rerun Workflow 1 in the same workspace (weekly works well). Caches make reruns faster, and each run saves dated copies in `data/snapshots/`, so you can compare this week with last week. Lead the report with what moved: kinds of game that grew or shrank, and new games that appeared.
+The page's Refresh data button copies a prompt that starts "Use the game-scout skill to refresh my Game Scout data". Rerun Workflow 1 in the same workspace (weekly works well), keeping the ideas the user picked or iterated on. Caches make reruns faster. Each run gets its own `history/<run id>/` folder, so earlier runs are never overwritten. On the page, "compared with" picks an earlier run: every headline number shows its change, and a "What changed" section lists the kinds of game that grew or shrank, games new to the lists and shortlist ideas added or dropped. Lead the report with the same: what moved since the last run, with numbers. To compare in your own reading, query `history/<older id>/<file>.csv` beside `out/<file>.csv`.
+
+## Workflow 4: sub-reports
+
+A sub-report is the whole page narrowed to one slice: a kind of game ("Tycoon & idle"), a Steam tag ("Roguelike") or a search word ("fishing"). The user runs it on the page; no rerun is needed, and saved sub-reports stay in their browser. Its tiles show the slice's numbers against the compared run, and a table shows them for every embedded run.
+
+The page's "Copy write-up prompt" button asks for a written sub-report. When one arrives:
+
+- Read the slice with `query.mjs --focus <kind>:<value>` on `out/` and on the compared run's `history/<id>/` files.
+- Write what the numbers say: how big the slice is on each platform, whether it grows or shrinks, which games lead it, which new ones are breaking out, and two or three game ideas it suggests, each with the games that back it. Mark estimates and say where a sample is too small to trust.
+- Save it as `reports/<run id>-<slug>.md`, starting with `# <value>: <one-line finding>` and then the line `focus: <kind>:<value>` (the prompt gives both). Rebuild the dashboard: the page links every write-up whose focus matches the open sub-report.
+- If the user wants an idea from it on the shortlist, add it through Workflow 2.
 
 ## Adding a source ("build your own portal")
 

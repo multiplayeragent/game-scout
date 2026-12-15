@@ -14,6 +14,9 @@ Every source is free and public. No accounts, API keys or logins.
 - **Mobile:** the top charts per game category on the App Store and Google Play.
 - **Web:** CrazyGames, Y8, Playgama, PlayDrop and Poki, with the new games that are already big.
 - **Iterate from the page:** write notes on a concept, then copy a prompt to rewrite it, make 3 variants, or build a playable prototype.
+- **Run history:** every run is kept. Compare any two: each headline number shows its change, and a "What changed" section lists the kinds of game that grew or shrank and the games new to the lists.
+- **Sub-reports:** narrow the whole page to one kind of game, Steam tag or search word, see its numbers across runs, save it, and copy a prompt that has Claude write it up.
+- **Light, dark or auto**, remembered by your browser.
 
 ## Install
 
@@ -36,8 +39,9 @@ Ask Claude something like:
 - "Run a full Game Scout scan, I want to make a co-op game for Steam."
 - "What's growing on Roblox right now? Give me 5 game ideas I could prototype this week."
 - "Refresh my Game Scout data and tell me what changed since last week."
+- "Write me a Game Scout sub-report on idle games."
 
-A quick run takes about 40 minutes the first time; a full run (a year of Steam releases and every list page) about 3 hours. Reruns within a few days reuse cached details and are much faster, and each run keeps a dated snapshot so you can see trends.
+A quick run takes about 40 minutes the first time; a full run (a year of Steam releases and every list page) about 3 hours. Reruns within a few days reuse cached details and are much faster, and each run is kept in its own dated folder so you can see trends.
 
 ## Add your own sources
 

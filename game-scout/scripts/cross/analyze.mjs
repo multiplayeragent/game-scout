@@ -7,6 +7,7 @@
 //   → out/web.csv, out/roblox_styles.csv, out/roblox_games.csv
 // Every source is optional: a platform whose data/*.json is missing is left out.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { group, STEAM_SKIP as SKIP } from '../shared/groups.mjs';
 
 const NOW = Date.now(), DAY = 864e5, NEW_DAYS = 180;
 const read = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : null);
@@ -15,24 +16,7 @@ const csv = (rows, cols) => [cols.join(','), ...rows.map((r) => cols.map((c) => 
   const s = String(r[c] ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }).join(','))].join('\n') + '\n';
 
-// Genre groups (Claude's grouping). Order matters: the first rule that matches wins.
-const RULES = [
-  ['Horror & survival', /horror|surviv|zombie|escape|1 vs all|scary/i],
-  ['Shooter', /shoot|fps|sniper|deathmatch|\bgun/i],
-  ['Fighting & battle', /fight|battleground|brawl|\bpvp|arena|combat/i],
-  ['Racing & driving', /racing|driv|\bcar\b|bike|vehicle|motor|drift|automobile/i],
-  ['Sports', /sport|soccer|basket|football|golf|pool|tennis|baseball/i],
-  ['Tycoon & idle', /tycoon|incremental|idle|clicker|merge|business/i],
-  ['Strategy & tower defense', /strateg|tower|defen[cs]e|war\b|4x|rts/i],
-  ['RPG & adventure', /rpg|role playing|role-playing|adventure|exploration|story|open world|dungeon|roguel/i],
-  ['Board, card & casino', /board|card|casino|dice|chess|solitaire|mahjong|slots|poker|deckbuild/i],
-  ['Puzzle & word', /puzzle|word|trivia|quiz|brain|match|logic|hidden object|sort/i],
-  ['Simulation & roleplay', /sim|sandbox|physics|life|cooking|roleplay|avatar|dress|beauty|animal|girls|pet|farming|building|craft|crafting/i],
-  ['Arcade & platformer', /arcade|obby|platform|runner|stickman|skill|music|rhythm|parkour|jump/i],
-  ['Party & casual', /party|minigame|social|casual|family|kids|\.?io\b|two-player|2-player|coloring|childhood|educational|multiplayer/i],
-  ['Action (mixed)', /action/i],
-];
-const group = (text) => (RULES.find(([, re]) => re.test(text || '')) || ['Other'])[0];
+// Kinds of game (a rough grouping of each platform's own genre names) live in shared/groups.mjs.
 
 const rows = []; // { platform, name, genre, group, metric, released, age, url, mp, growth }
 const platforms = [];
@@ -158,7 +142,6 @@ if (pd) {
 const rel = read('data/steam-releases.json'), tagNames = read('data/steam-tags.json'), det = read('data/steam-details.json') || {};
 if (rel && tagNames) {
   const name = Object.fromEntries(tagNames.map((t) => [t.tagid, t.name]));
-  const SKIP = /indie|singleplayer|casual|^action$|^adventure$|2d|3d|early access|free to play|soundtrack|atmospheric|colorful|cute|funny|pixel|anime|first-person|third person|multiplayer|co-op|online/i;
   let n = 0;
   for (const g of rel.games) {
     if (!g.reviews) continue;
