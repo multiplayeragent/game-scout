@@ -42,7 +42,12 @@ Prefer ideas that are cheap to test: one screen, one verb, readable in the first
       },
       "evidence": "The numbers that justify it, quoted from out/*.csv: rates, counts, growth, named games.",
       "refs": ["Steam game name", { "name": "A Roblox or web game", "url": "https://…" }],
-      "demand": 5, "gap": 4, "buildable": 5, "hook": 4, "mp_twist": 5
+      "demand": 5, "gap": 4, "buildable": 5, "hook": 4, "mp_twist": 5,
+      "confidence": 40,
+      "confidence_why": "One or two sentences: what makes a playable day-one build likely or unlikely to be worth more work.",
+      "options": [
+        { "name": "Short name of this way", "how": "What to build, in one or two sentences.", "why": "The evidence or reason for this way.", "confidence": 45 }
+      ]
     }
   ]
 }
@@ -50,6 +55,8 @@ Prefer ideas that are cheap to test: one screen, one verb, readable in the first
 
 - `id`: lowercase-with-hyphens, stable. The dashboard keys the user's picks and notes by it, so never rename an existing idea's id.
 - `group`: one of the kinds of game in `out/genres.csv` (e.g. "Tycoon & idle", "Party & casual"), not a Roblox style or a Steam tag. It pulls in that group's numbers on the other platforms.
+- `options`: up to 10 different ways to build the concept (a different core action, audience, platform, theme or scope), the strongest first. Each is something one day could produce and a stranger could play. The dashboard gives each one a Prototype button.
+- `confidence` (0–100): the chance that a one-day prototype of the idea turns out worth taking further. Each option has its own, moved up or down from the idea's by how strong its evidence is, how buildable it is in a day and how clear its hook is. They are judgment, like the scores; 50+ should be rare, and say why in `confidence_why`.
 - `refs`: 2–4 games to look at. A plain string is looked up on Steam and gets its store link and screenshots. For games elsewhere, give `{ "name", "url" }` (from `roblox_games.csv`, `web.csv` or `rising.csv`).
 - `version`, `parent`, `history`: managed by `scripts/ideas/iterate.mjs` (see SKILL.md). New ideas start at version 1 with no parent.
 - Ranking is by total, then demand, then hook.

@@ -1,0 +1,33 @@
+// Record a prototype's state, so the dashboard shows it beside the way to build the idea it came from.
+// Run from the workspace:
+//   node "$S/ideas/proto.mjs" <idea id> <way number, 1-10> --dir <prototype folder> [--status building|playable|blocked]
+//        [--link https://…] [--note "one line"] [--round N]
+// Writes data/prototypes.json: { "<idea id>": { "<way>": { dir, status, link, note, round, at } } }.
+// The folder is kept relative to the workspace; the page shows only its name.
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { relative, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const flag = (k) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : undefined; };
+const [id, way] = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'));
+const n = Number(way);
+if (!id || !(n >= 1 && n <= 10)) { console.error('usage: proto.mjs <idea id> <way 1-10> --dir <folder> [--status …] [--link …] [--note …] [--round N]'); process.exit(1); }
+
+const ideas = existsSync('data/ideas.json') ? JSON.parse(readFileSync('data/ideas.json', 'utf8')).ideas || [] : [];
+if (!ideas.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json`); process.exit(1); }
+const status = flag('status');
+if (status && !['building', 'playable', 'blocked'].includes(status)) { console.error('--status must be building, playable or blocked'); process.exit(1); }
+const link = flag('link');
+if (link && !/^https:\/\//.test(link)) { console.error('--link must be an https address'); process.exit(1); }
+
+const path = 'data/prototypes.json';
+const all = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+const prev = all[id]?.[n] || {};
+const dir = flag('dir') ? relative(resolve('.'), resolve(flag('dir'))).replace(/\\/g, '/') : prev.dir;
+if (!dir) { console.error('--dir is needed the first time'); process.exit(1); }
+const next = { ...prev, dir, status: status || prev.status || 'building', link: link || prev.link || '', note: flag('note') ?? prev.note ?? '',
+  round: Number(flag('round')) || prev.round || 1, at: new Date().toISOString() };
+all[id] = { ...(all[id] || {}), [n]: next };
+mkdirSync('data', { recursive: true });
+writeFileSync(path, JSON.stringify(all, null, 2) + '\n');
+console.log(`${id} way ${n}: ${next.status}${next.link ? ' · ' + next.link : ''} (round ${next.round}, ${dir})`);

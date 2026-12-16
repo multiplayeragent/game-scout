@@ -63,6 +63,11 @@ const reports = existsSync('reports') ? readdirSync('reports').filter((f) => f.e
   const head = readFileSync(join('reports', f), 'utf8').slice(0, 600);
   return { file: f, title: (head.match(/^#\s+(.+)$/m) || [])[1] || f, focus: ((head.match(/^focus:\s*(.+)$/m) || [])[1] || '').trim() };
 }) : [];
+// prototypes the build sessions recorded (ideas/proto.mjs), shown beside each way to build an idea
+let protos = {};
+try { protos = JSON.parse(readFileSync('data/prototypes.json', 'utf8')); } catch {}
+// only each folder's name, not its path: the page may be shared
+protos = Object.fromEntries(Object.entries(protos).map(([id, ways]) => [id, Object.fromEntries(Object.entries(ways || {}).map(([w, p]) => [w, { ...p, dir: basename(String(p?.dir || '')) }]))]));
 // the shared rules, inlined as a plain script (window.GS_GROUPS)
 const groupsSrc = readFileSync(join(here, '..', 'shared', 'groups.mjs'), 'utf8');
 const groupsJs = 'window.GS_GROUPS=(function(){' + groupsSrc.replace(/^export /gm, '') + '\nreturn { RULES, GROUPS, group, steamGroup, FOCUS_KINDS, filterRows, parseFocus, focusKey, totals, SOURCES };})();';
@@ -76,7 +81,7 @@ const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\
 const meta = { built: new Date().toISOString(), dir: basename(resolve('.')), run: current.id };
 const html = readFileSync(join(here, 'template.html'), 'utf8')
   .replace('/*__D3__*/', () => safe(d3))
-  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};${groupsJs}`))
+  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};${groupsJs}`))
   .replace('/*__APP__*/', () => safe(app))
   .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8')));
 writeFileSync(OUT, html);

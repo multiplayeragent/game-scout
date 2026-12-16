@@ -104,7 +104,7 @@
       try { ok = document.execCommand('copy'); } catch {} ta.remove();
     }
     const old = btn.textContent; btn.textContent = ok ? 'Copied: paste it into Claude' : 'Copy failed: select the text below'; setTimeout(() => { btn.textContent = old; }, 2500);
-    if (!ok) { const pre = btn.parentElement.parentElement.querySelector('pre.prompt'); if (pre) { pre.hidden = false; pre.textContent = text; } }
+    if (!ok) { const pre = btn.closest('.idea')?.querySelector('pre.prompt'); if (pre) { pre.hidden = false; pre.textContent = text; } }
   }
   const conceptText = (r, c) => JSON.stringify({ id: r.id, version: Number(r.version) || 1, idea: r.idea, combo: r.combo, group: r.group, pitch: r.pitch, concept: c }, null, 2);
   const dirNote = META.dir ? ` The Game Scout workspace is the folder named "${META.dir}".` : '';
@@ -112,7 +112,14 @@
     iterate: (r, c, notes) => `Use the game-scout skill to iterate on shortlist idea "${r.id}" (version ${r.version || 1}).${dirNote}\n\nMy notes:\n${notes || '(none: tighten it and make the hook stronger)'}\n\nRewrite the concept with these notes as a new version (same id, version + 1, the old version kept in its history), re-score it against the data, then rebuild the dashboard.\n\nCurrent concept:\n${conceptText(r, c)}`,
     variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of shortlist idea "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
     prototype: (r, c, notes) => `Build a playable prototype of this game concept as a single HTML file I can open in a browser. Build only "first build" for now, so I can test the hook today. It's designed to be played with friends, so make it multiplayer with Multiplayer Agent (multiplayeragent.com, the make-it-multiplayer skill) and give me a link I can share.\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+    way: (r, c, notes, o, n, pr) => pr
+      ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, publish again, and record the new state.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
+      : `Use the game-scout skill to prototype way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
   };
+  const PROTOS = window.GS_PROTOS || {};
+  const PSTATE = { building: 'Building', playable: 'Playable', blocked: 'Blocked' };
+  const VERDICTS = [['tested', 'Played it'], ['advance', 'Advance'], ['kill', 'Kill']];
+  const confClass = (v) => (v >= 45 ? 'hi' : v >= 30 ? 'mid' : 'lo');
   const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
   const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
 
@@ -141,7 +148,18 @@
       const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button';
       btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); dash.draw('ideas'); });
       const right = mk('div', 'right'); right.append(tot, btn);
-      sum.append(mid, right, mk('div', 'chev', '›'));
+      const cv = num(r.confidence);
+      const conf = mk('div', 'conf ' + (Number.isFinite(cv) ? confClass(cv) : ''));
+      if (Number.isFinite(cv)) { conf.append(mk('b', '', cv + '%'), mk('small', '', 'confidence')); conf.title = `Confidence ${cv}%: chance a one-day prototype is worth taking further. ${r.confidence_why || ''}`.trim(); }
+      let opts = [];
+      try { opts = JSON.parse(r.options_json || '[]'); } catch {}
+      const ways = PROTOS[r.id] || {};
+      const nProto = Object.keys(ways).length;
+      if (nProto) {
+        const best = ['playable', 'building', 'blocked'].find((s) => Object.values(ways).some((p) => p.status === s)) || 'building';
+        title.append(mk('span', 'chip pst ' + best, (nProto > 1 ? nProto + ' prototypes · ' : 'Prototype · ') + PSTATE[best]));
+      }
+      sum.append(mid, right, conf, mk('div', 'chev', '›'));
 
       const body = mk('div', 'body');
       const grid = mk('div', 'cgrid');
@@ -158,7 +176,9 @@
       body.append(grid);
       const sc = mk('div', 'scores');
       for (const [k, lab] of SC) { const s = mk('div', 'sc'); s.append(mk('b', '', r[k]), lab); sc.append(s); }
-      body.append(sc, block('Why the data likes it', mk('p', 'ev', r.evidence)));
+      body.append(sc);
+      if (Number.isFinite(cv)) body.append(block(`Confidence ${cv}%: chance a one-day prototype is worth taking further (judgment, not data)`, mk('p', 'ev', r.confidence_why || '')));
+      body.append(block('Why the data likes it', mk('p', 'ev', r.evidence)));
       if (r.elsewhere) body.append(block(`${r.group} on the other platforms`, mk('p', 'ev', r.elsewhere)));
       if (refs.length) {
         const lr = mk('div', 'linkrow'); refs.forEach((x) => lr.append(link(x.url, `${x.name} ↗`)));
@@ -175,11 +195,43 @@
       }
       // iterate
       const it = mk('div', 'iterate');
-      it.append(mk('div', 'lab', 'Your notes on this idea'));
+      it.append(mk('div', 'lab', 'Your notes on this idea (they go with whichever button you press)'));
       const ta = mk('textarea'); ta.rows = 3; ta.placeholder = 'e.g. make it 2-player on one phone, darker theme, shorter rounds'; ta.value = store.get('notes:' + r.id, '');
       ta.addEventListener('input', () => store.set('notes:' + r.id, ta.value));
       const bar = mk('div', 'bar2');
-      for (const [k, label] of [['iterate', 'Iterate with Claude'], ['variants', '3 variants'], ['prototype', 'Prototype it']]) {
+      if (opts.length) {
+        const wl = mk('div', 'ways');
+        opts.forEach((o, i) => {
+          const n = i + 1, pr = ways[n];
+          const row = mk('div', 'way');
+          const txt = mk('div', 'wtxt'); const nm = mk('b', '', `${n}. ${o.name}`); txt.append(nm, `: ${o.how}`);
+          if (o.why) txt.append(mk('div', 'ev', o.why));
+          if (pr) {
+            const line = mk('div', 'pline');
+            line.append(mk('span', 'chip pst ' + (pr.status || 'building'), PSTATE[pr.status] || 'Building'));
+            if (safeUrl(pr.link)) line.append(link(pr.link, 'Play it ↗'));
+            const vk = `verdict:${r.id}:${n}`, cur = store.get(vk, '');
+            line.append(mk('span', 'muted', 'Verdict:'));
+            for (const [v, lab] of VERDICTS) {
+              const vb = mk('button', 'btn xs' + (cur === v ? ' on' : ''), lab); vb.type = 'button';
+              vb.addEventListener('click', () => { store.set(vk, cur === v ? '' : v); dash.draw('ideas'); });
+              line.append(vb);
+            }
+            txt.append(line, mk('div', 'pdir muted', [pr.note, `round ${pr.round || 1}`, pr.dir].filter(Boolean).join(' · ')));
+          }
+          const oc = num(o.confidence);
+          const pct = mk('div', 'oconf ' + (Number.isFinite(oc) ? confClass(oc) : ''), Number.isFinite(oc) ? oc + '%' : '');
+          if (Number.isFinite(oc)) pct.title = `Confidence that this way is worth taking further: ${oc}%`;
+          const go = mk('button', 'btn pgo', pr ? 'Next round' : 'Prototype'); go.type = 'button';
+          go.addEventListener('click', () => copy(PROMPTS.way(r, c, ta.value.trim(), o, n, pr), go));
+          row.append(txt, pct, go);
+          wl.append(row);
+        });
+        body.append(block(`${opts.length} ways to build it, each with its own confidence. Prototype copies a prompt that builds that way in its own folder`, wl));
+      }
+      const btns = [['iterate', 'Iterate with Claude'], ['variants', '3 variants']];
+      if (!opts.length) btns.push(['prototype', 'Prototype it']);
+      for (const [k, label] of btns) {
         const b = mk('button', 'btn', label); b.type = 'button';
         b.addEventListener('click', () => copy(PROMPTS[k](r, c, ta.value.trim()), b));
         bar.append(b);

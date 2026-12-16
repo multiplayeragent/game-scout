@@ -3,7 +3,8 @@
 // Input  data/ideas.json: { "ideas": [ { id, version, parent, idea, combo, group, pitch, evidence,
 //          concept: { logline, players, session, core_loop[], multiplayer, progression, controls, art,
 //                     shorts_hook, first_build[], later[], risks[] },
-//          refs: ["Steam game name" | { name, url }], demand, gap, buildable, hook, mp_twist, history[] } ] }
+//          refs: ["Steam game name" | { name, url }], demand, gap, buildable, hook, mp_twist,
+//          confidence (0–100), confidence_why, options: [{ name, how, why, confidence }], history[] } ] }
 // (references/concepts.md describes each field.)
 // Usage: node ideas/build.mjs → out/ideas.csv (+ data/refs.json cache)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -73,6 +74,8 @@ for (const x of src.ideas) {
     .map((g) => `${g.platform}: ${g.share_pct}% of players${g.growth_30d_pct ? `, ${Number(g.growth_30d_pct) > 0 ? '+' : ''}${g.growth_30d_pct}% in 30 days` : ''}${g.new_share_pct ? `, ${g.new_share_pct}% to games under 6 months old` : ''}`).join(' · ');
   const n = (k) => Number(x[k]) || 0;
   rows.push({ ...x, version: x.version || 1, parent: x.parent || '', concept_json: JSON.stringify(x.concept || {}),
+    options_json: JSON.stringify((x.options || []).slice(0, 10).map((o) => ({ name: o.name || '', how: o.how || '', why: o.why || '', confidence: Number(o.confidence) || null }))),
+    confidence: x.confidence ?? '', confidence_why: x.confidence_why || '',
     history_json: JSON.stringify((x.history || []).map((h) => ({ version: h.version || 1, idea: h.idea, pitch: h.pitch, logline: h.concept?.logline || '', total: ['demand', 'gap', 'buildable', 'hook', 'mp_twist'].reduce((s, k) => s + (Number(h[k]) || 0), 0) }))), refs_json: JSON.stringify(refs), elsewhere,
     references: refs.map((q) => q.name + (q.reviews ? ` (${(q.reviews / 1000).toFixed(1)}k reviews)` : '')).join(', '),
     total: n('demand') + n('gap') + n('buildable') + n('hook') + n('mp_twist') });
@@ -80,7 +83,7 @@ for (const x of src.ideas) {
 writeFileSync('data/refs.json', JSON.stringify(cache, null, 1));
 // ties: higher demand first, then the stronger hook
 rows.sort((a, b) => b.total - a.total || (Number(b.demand) || 0) - (Number(a.demand) || 0) || (Number(b.hook) || 0) - (Number(a.hook) || 0)).forEach((r, i) => { r.rank = i + 1; });
-const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total'];
+const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total', 'confidence', 'confidence_why', 'options_json'];
 const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 writeFileSync('out/ideas.csv', [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\n') + '\n');
-console.log(rows.map((r) => `${r.rank}. ${r.idea} (${r.total}/25)`).join('\n'));
+console.log(rows.map((r) => `${r.rank}. ${r.idea} (${r.total}/25${r.confidence !== '' ? `, ${r.confidence}% confidence` : ''}, ${JSON.parse(r.options_json).length} ways)`).join('\n'));
