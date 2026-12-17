@@ -66,8 +66,8 @@ const reports = existsSync('reports') ? readdirSync('reports').filter((f) => f.e
 // prototypes the build sessions recorded (ideas/proto.mjs), shown beside each way to build an idea
 let protos = {};
 try { protos = JSON.parse(readFileSync('data/prototypes.json', 'utf8')); } catch {}
-// only each folder's name, not its path: the page may be shared
-protos = Object.fromEntries(Object.entries(protos).map(([id, ways]) => [id, Object.fromEntries(Object.entries(ways || {}).map(([w, p]) => [w, { ...p, dir: basename(String(p?.dir || '')) }]))]));
+// folders relative to the workspace (as proto.mjs records them), never a full path: the page may be shared
+protos = Object.fromEntries(Object.entries(protos).map(([id, ways]) => [id, Object.fromEntries(Object.entries(ways || {}).map(([w, p]) => [w, { ...p, dir: /^([a-z]:|[\\/])/i.test(String(p?.dir || '')) ? basename(String(p.dir)) : String(p?.dir || '') }]))]));
 // the shared rules, inlined as a plain script (window.GS_GROUPS)
 const groupsSrc = readFileSync(join(here, '..', 'shared', 'groups.mjs'), 'utf8');
 const groupsJs = 'window.GS_GROUPS=(function(){' + groupsSrc.replace(/^export /gm, '') + '\nreturn { RULES, GROUPS, group, steamGroup, FOCUS_KINDS, filterRows, parseFocus, focusKey, totals, SOURCES };})();';
@@ -78,11 +78,16 @@ const d3 = readFileSync(d3Path, 'utf8');
 const app = readFileSync(join(here, 'app.js'), 'utf8');
 const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 // only the folder's name, not its full path: the page may be shared
-const meta = { built: new Date().toISOString(), dir: basename(resolve('.')), run: current.id };
-const html = readFileSync(join(here, 'template.html'), 'utf8')
+// the page is written twice: out/game-scout.html (the latest) and history/<run id>/game-scout.html (this run's own,
+// so the day bar can step back to it). `pages` = runs that have their own page, for the bar's links.
+const pages = runs.filter((r) => r.id === current.id || existsSync(join('history', r.id, 'game-scout.html'))).map((r) => r.id);
+const page = (where) => { const meta = { built: new Date().toISOString(), dir: basename(resolve('.')), run: current.id, where, pages };
+  return readFileSync(join(here, 'template.html'), 'utf8')
   .replace('/*__D3__*/', () => safe(d3))
   .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};${groupsJs}`))
   .replace('/*__APP__*/', () => safe(app))
-  .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8')));
+  .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8'))); };
+const html = page('out');
 writeFileSync(OUT, html);
+writeFileSync(join('history', current.id, 'game-scout.html'), page('history'));
 console.log(`wrote ${resolve(OUT)} (${Math.round(html.length / 1024)} KB; run ${current.id}; ${runs.filter((r) => r.tables).length} of ${runs.length - 1} earlier runs embedded; datasets: ${Object.keys(data).join(', ')})`);

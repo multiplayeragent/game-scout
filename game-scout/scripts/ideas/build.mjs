@@ -5,6 +5,7 @@
 //                     shorts_hook, first_build[], later[], risks[] },
 //          refs: ["Steam game name" | { name, url }], demand, gap, buildable, hook, mp_twist,
 //          confidence (0–100), confidence_why, options: [{ name, how, why, confidence }], history[] } ] }
+// games_json: the games each idea's text names, with link, thumbnail and numbers (shared/mentions.mjs).
 // (references/concepts.md describes each field.)
 // Usage: node ideas/build.mjs → out/ideas.csv (+ data/refs.json cache)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -81,9 +82,20 @@ for (const x of src.ideas) {
     total: n('demand') + n('gap') + n('buildable') + n('hook') + n('mp_twist') });
 }
 writeFileSync('data/refs.json', JSON.stringify(cache, null, 1));
+// games named in each idea's text → games_json: the dashboard links them, with a hover card
+const { mentionIndex, addThumbs } = await import(new URL('../shared/mentions.mjs', import.meta.url));
+const M = await mentionIndex();
+for (const r of rows) {
+  const c = r.concept || {}, opts = r.options || [];
+  const extra = JSON.parse(r.refs_json).map((g) => ({ name: g.name, url: g.url, img: (g.imgs || [])[0] || '', platform: /roblox\.com/.test(g.url) ? 'Roblox' : /steampowered/.test(g.url) ? 'Steam' : '',
+    detail: [g.reviews && `${Math.round(g.reviews / 1000)}k reviews`].filter(Boolean) }));
+  r.games = await M.find([r.pitch, r.evidence, r.confidence_why, r.elsewhere, c.logline, c.multiplayer, c.shorts_hook, ...(c.risks || []), ...opts.flatMap((o) => [o.name, o.how, o.why])], extra);
+}
+await addThumbs(rows.flatMap((r) => r.games));
+for (const r of rows) r.games_json = JSON.stringify(r.games);
 // ties: higher demand first, then the stronger hook
 rows.sort((a, b) => b.total - a.total || (Number(b.demand) || 0) - (Number(a.demand) || 0) || (Number(b.hook) || 0) - (Number(a.hook) || 0)).forEach((r, i) => { r.rank = i + 1; });
-const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total', 'confidence', 'confidence_why', 'options_json'];
+const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total', 'confidence', 'confidence_why', 'options_json', 'games_json'];
 const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 writeFileSync('out/ideas.csv', [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\n') + '\n');
 console.log(rows.map((r) => `${r.rank}. ${r.idea} (${r.total}/25${r.confidence !== '' ? `, ${r.confidence}% confidence` : ''}, ${JSON.parse(r.options_json).length} ways)`).join('\n'));

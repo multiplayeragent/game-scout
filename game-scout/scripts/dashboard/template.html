@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Scout: what to build next</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2a44'/%3E%3CclipPath id='l'%3E%3Ccircle cx='27' cy='27' r='16'/%3E%3C/clipPath%3E%3Ccircle cx='27' cy='27' r='16' fill='%232c3b5e'/%3E%3Cg clip-path='url(%23l)'%3E%3Crect x='15' y='30' width='6' height='16' rx='1.5' fill='%23f2b84b'/%3E%3Crect x='24' y='23' width='6' height='23' rx='1.5' fill='%23ef7a52'/%3E%3Crect x='33' y='15' width='6' height='31' rx='1.5' fill='%235ccf8a'/%3E%3C/g%3E%3Ccircle cx='27' cy='27' r='16' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M39 39 L52 52' stroke='%23fff' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
   :root { --bg: #faf9f5; --panel: #ffffff; --fg: #1f1e1b; --muted: #6f6c64; --line: #e4e1d8; --ok: #2f7d4f; --bad: #b5452f; --axis: #b9b5aa; --accent: #c4623d;
     --r: 8px; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --serif: ui-serif, Georgia, "Times New Roman", serif; color-scheme: light; }
@@ -55,6 +56,14 @@
   .chip.pst { font-weight: 600; margin-left: 0; } .idea .name .chip.pst { margin-left: 8px; }
   .chip.pst.playable { color: var(--ok); border-color: var(--ok); } .chip.pst.building { color: #b07d1e; border-color: #b07d1e; } .chip.pst.blocked { color: var(--bad); border-color: var(--bad); }
   .btn.xs { font-size: 12px; padding: 1px 7px; }
+  .fbbox { margin-top: 8px; } .fbbox textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); color: var(--fg); }
+  .fbbar { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; } .btn.mic.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .chip.since.holds { opacity: .8; } .chip.since.moved { color: #b07d1e; border-color: #b07d1e; }
+  a.gm { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; } a.gm:hover { text-decoration-style: solid; }
+  .gcard { position: absolute; z-index: 50; display: none; width: 300px; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.25); padding: 10px; font-size: 12.5px; line-height: 1.4; }
+  .gcard img { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: 5px; margin-bottom: 8px; background: var(--line); }
+  .gcard .gt { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .gcard .gt b { font-size: 13.5px; } .gcard .gp { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .gcard .gd { margin-top: 4px; } .gcard .gb { margin-top: 6px; color: var(--muted); } .gcard .gl { margin-top: 6px; font-size: 11px; color: var(--muted); }
   .idea[open] .chev { transform: rotate(90deg); }
   .idea .body { display: grid; gap: 14px; padding: 0 16px 16px; }
   .idea p { margin: 0; }
@@ -103,6 +112,8 @@
   .up { color: var(--ok); } .down { color: var(--bad); }
   #method { font-size: 13px; color: var(--muted); } #method li { margin: 4px 0; }
   /* runs, sub-reports, theme */
+  .daynav { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; font-size: 13px; }
+  .daynav .dayname { font-size: 1.05rem; } .daynav a.btn { text-decoration: none; }
   .runbar, .focusbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 13px; }
   .runbar label { display: flex; gap: 6px; align-items: center; }
   .runbar select, .focusbar select, .focusbar input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--fg); }
@@ -152,6 +163,7 @@
   <header>
     <h1>Game Scout: what to build next</h1>
     <p class="lede">Which kinds of games are winning players right now, which new games are already big, and a shortlist of game concepts to prototype. Built <span data-draw="meta" data-key="built"></span> from <span data-draw="meta" data-key="games"></span> games on <span data-draw="meta" data-key="platforms"></span>.</p>
+    <div class="daynav" id="daynav" aria-label="Runs, by day"></div>
     <div class="runbar">
       <span>Run <b id="runName"></b></span>
       <label>compared with <select id="vsSel" aria-label="Run to compare with"></select></label>
@@ -212,7 +224,7 @@
 
   <section id="shortlist"><details class="sec" open>
     <summary><h2>The shortlist: game concepts to prototype</h2></summary>
-    <p class="sub">Open a concept for its core loop, how the multiplayer works, the hook for a short, what to build on day one, and the games to look at. Scores (1–5 for demand, gap, buildable in a day, hook, multiplayer twist) are Claude's judgment, not data. So is the big percentage on each row: the chance that a one-day prototype is worth taking further. Each concept lists up to 10 ways to build it, each with its own confidence and a Prototype button that copies a prompt; once a prototype exists the button becomes Next round and the line shows its state, a Play it link and verdict buttons. Write notes on any concept and copy a prompt to iterate on it with Claude; picks, notes and verdicts stay in this browser.</p>
+    <p class="sub">Open a concept for its core loop, how the multiplayer works, the hook for a short, what to build on day one, and the games to look at. Scores (1–5 for demand, gap, buildable in a day, hook, multiplayer twist) are Claude's judgment, not data. So is the big percentage on each row: the chance that a one-day prototype is worth taking further. Each concept lists up to 10 ways to build it, each with its own confidence and a Prototype button that copies a prompt; once a prototype exists the button becomes Next round and the line shows its state, a Play it link and verdict buttons (Undecided, Advance, Kill: hover each). Advance opens a box to type or say (Talk) what to change; Next round copies a prompt with it, and Get public link copies one that publishes it with full analytics. Games named in a concept link to their page, with a card on hover. Each concept says whether its numbers still hold since the compared run. Write notes on any concept and copy a prompt to iterate on it with Claude; picks, notes and verdicts stay in this browser.</p>
     <div class="ideas" data-draw="ideas"></div>
   </details></section>
 

@@ -115,10 +115,100 @@
     way: (r, c, notes, o, n, pr) => pr
       ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
       : `Use the game-scout skill to prototype way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+    publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of shortlist idea "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
   };
   const PROTOS = window.GS_PROTOS || {};
   const PSTATE = { building: 'Building', playable: 'Playable', blocked: 'Blocked' };
-  const VERDICTS = [['tested', 'Played it'], ['advance', 'Advance'], ['kill', 'Kill']];
+  const VERDICTS = [
+    ['tested', 'Undecided', "You've tried it and haven't decided yet."],
+    ['advance', 'Advance', "It's worth more work: write or say what to change, then press Next round, or get a public link."],
+    ['kill', 'Kill', 'Drop it.'],
+  ];
+  // talk instead of type: the browser's speech recognition (Chrome, Edge) writes into the box
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function micButton(ta, onText) {
+    const b = mk('button', 'btn xs mic', '🎤 Talk'); b.type = 'button';
+    if (!Speech) { b.disabled = true; b.title = 'This browser has no speech recognition: use Chrome or Edge'; return b; }
+    b.title = 'Talk about the changes; what you say is added to the box. Press again to stop.';
+    let rec = null;
+    b.addEventListener('click', () => {
+      if (rec) { rec.stop(); return; }
+      rec = new Speech(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
+      const base = ta.value ? ta.value.replace(/\s*$/, '') + ' ' : '';
+      let done = '';
+      rec.onresult = (e) => { let interim = ''; for (let k = e.resultIndex; k < e.results.length; k++) { const t = e.results[k][0].transcript; if (e.results[k].isFinal) done += t.trim() + ' '; else interim += t; } ta.value = base + done + interim; onText(ta.value); };
+      rec.onerror = (e) => { b.title = 'Speech stopped: ' + e.error; };
+      rec.onend = () => { rec = null; b.classList.remove('on'); b.textContent = '🎤 Talk'; ta.value = (base + done).trimEnd(); onText(ta.value); };
+      rec.start(); b.classList.add('on'); b.textContent = '■ Stop'; ta.focus();
+    });
+    return b;
+  }
+  // ---- games named in an idea's text become links with a hover card (games_json, from shared/mentions.mjs)
+  const gamesOf = (r) => { if (!r._games) { try { r._games = JSON.parse(r.games_json || '[]'); } catch { r._games = []; } } return r._games; };
+  let gcard = null, gcardTimer = 0;
+  function showCard(a, g) {
+    clearTimeout(gcardTimer);
+    if (!gcard) { gcard = mk('div', 'gcard'); gcard.addEventListener('mouseenter', () => clearTimeout(gcardTimer)); gcard.addEventListener('mouseleave', hideCard); document.body.append(gcard); }
+    gcard.replaceChildren();
+    if (/^https:\/\/[^\s"'<>]+$/.test(g.img || '')) { const im = mk('img'); im.src = g.img; im.alt = ''; gcard.append(im); }
+    const t = mk('div', 'gt'); t.append(mk('b', '', g.name), mk('span', 'gp', g.platform || '')); gcard.append(t);
+    if (g.detail?.length) gcard.append(mk('div', 'gd', g.detail.join(' · ')));
+    if (g.blurb) gcard.append(mk('div', 'gb', g.blurb.length > 220 ? g.blurb.slice(0, 220) + '…' : g.blurb));
+    gcard.append(mk('div', 'gl', 'Click to open its page ↗'));
+    const b = a.getBoundingClientRect();
+    gcard.style.display = 'block';
+    const w = gcard.offsetWidth, h = gcard.offsetHeight;
+    gcard.style.left = Math.max(8, Math.min(b.left, innerWidth - w - 8)) + scrollX + 'px';
+    gcard.style.top = (b.bottom + h + 8 > innerHeight ? b.top - h - 6 : b.bottom + 6) + scrollY + 'px';
+  }
+  function hideCard() { gcardTimer = setTimeout(() => { if (gcard) gcard.style.display = 'none'; }, 150); }
+  function linked(tag, cls, text, r) {
+    const el = mk(tag, cls);
+    const src = String(text || ''), norm = src.replace(/[’‘]/g, "'");
+    const games = gamesOf(r).filter((g) => g.match && norm.includes(g.match)).sort((a, b) => b.match.length - a.match.length);
+    const spans = [];
+    for (const g of games) { let at = 0; while ((at = norm.indexOf(g.match, at)) >= 0) { const end = at + g.match.length; if (!spans.some(([x, y]) => at < y && end > x)) spans.push([at, end, g]); at = end; } }
+    spans.sort((a, b) => a[0] - b[0]);
+    let pos = 0;
+    for (const [a0, b0, g] of spans) {
+      if (a0 > pos) el.append(src.slice(pos, a0));
+      const u = safeUrl(g.url), a = mk(u ? 'a' : 'span', 'gm', src.slice(a0, b0));
+      if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.addEventListener('click', (e) => e.stopPropagation()); }
+      a.addEventListener('mouseenter', () => showCard(a, g)); a.addEventListener('mouseleave', hideCard);
+      a.addEventListener('focus', () => showCard(a, g)); a.addEventListener('blur', hideCard);
+      el.append(a); pos = b0;
+    }
+    if (pos < src.length) el.append(src.slice(pos));
+    return el;
+  }
+  // ---- since the compared run: did the numbers an idea rests on move? A rebuild updates numbers, not ideas.
+  // Moved = a Steam tag pair's rate vs average changed by 0.75x or a quarter, or its kind of game's share on a
+  // platform by 5 points (or a quarter, where it is 5%+).
+  function sinceCheck(r) {
+    const prev = window.gsPrev;
+    if (!prev?.tables?.genres) return null;
+    const key = (x) => String(x).split(' + ').map((y) => y.trim()).sort().join(' + ');
+    const parts = String(r.combo || '').split(' + ').map((x) => x.trim()).filter(Boolean);
+    const pairs = new Set(); parts.forEach((a, i) => parts.slice(i + 1).forEach((b) => pairs.add(key(a + ' + ' + b))));
+    const moves = [];
+    for (const pr of pairs) {
+      const a = (prev.tables.combos || []).find((x) => key(x.combo) === pr), b = (DATA.combos || []).find((x) => key(x.combo) === pr);
+      if (!a || !b) continue;
+      const x = Number(a.vs_average), y = Number(b.vs_average);
+      moves.push({ big: Math.abs(y - x) >= 0.75 || (x > 0 && Math.abs(y - x) / x >= 0.25), steam: 1, size: Math.abs(y - x) / 4, text: `Steam ${pr}: ${x.toFixed(1)}× → ${y.toFixed(1)}× the average breakout rate` });
+    }
+    for (const b of (DATA.genres || []).filter((x) => x.group === r.group)) {
+      const a = prev.tables.genres.find((x) => x.group === r.group && x.platform === b.platform);
+      if (!a) continue;
+      const x = Number(a.share_pct), y = Number(b.share_pct);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      moves.push({ big: Math.abs(y - x) >= 5 || (x >= 5 && Math.abs(y - x) / x >= 0.25), steam: 0, size: Math.abs(y - x) / 3, text: `${b.platform}: ${x}% → ${y}% of players` });
+    }
+    if (!moves.length) return null;
+    moves.sort((a, b) => b.steam - a.steam || b.size - a.size);
+    const moved = moves.filter((m) => m.big);
+    return { moved: moved.length > 0, label: prev.label, top: (moved.length ? moved : moves).slice(0, 3).map((m) => m.text), n: moves.length };
+  }
   const confClass = (v) => (v >= 45 ? 'hi' : v >= 30 ? 'mid' : 'lo');
   const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
   const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
@@ -143,6 +233,8 @@
       const title = mk('div', 'name', r.idea);
       if (Number(r.version) > 1) title.append(mk('span', 'chip', 'v' + r.version));
       if (r.parent && Number(r.version) <= 1) title.append(mk('span', 'chip', 'variant of ' + r.parent));
+      const since = sinceCheck(r);
+      if (since) { const s0 = mk('span', 'chip since ' + (since.moved ? 'moved' : 'holds'), since.moved ? 'numbers moved' : 'holds'); s0.title = `Since ${since.label}: ` + since.top.join(' · '); title.append(s0); }
       mid.append(title, mk('div', 'combo', [r.combo, r.group, c.players].filter(Boolean).join(' · ')), mk('div', 'one', c.logline || r.pitch));
       const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = 'Total of five 1–5 scores';
       const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button';
@@ -163,13 +255,13 @@
 
       const body = mk('div', 'body');
       const grid = mk('div', 'cgrid');
-      grid.append(block('The pitch', r.pitch));
+      grid.append(block('The pitch', linked('p', '', r.pitch, r)));
       if (c.core_loop?.length) { const ol = mk('ol'); c.core_loop.forEach((t) => ol.append(mk('li', '', t))); grid.append(block('Core loop', ol)); }
-      if (c.multiplayer) grid.append(block('Multiplayer', c.multiplayer));
+      if (c.multiplayer) grid.append(block('Multiplayer', linked('p', '', c.multiplayer, r)));
       if (c.progression) grid.append(block('Progression', c.progression));
       const facts = [['Players', c.players], ['Session', c.session], ['Controls', c.controls], ['Look', c.art]].filter(([, v]) => v);
       if (facts.length) { const dl = mk('dl'); facts.forEach(([k, v]) => dl.append(mk('dt', '', k), mk('dd', '', v))); grid.append(block('At a glance', dl)); }
-      if (c.shorts_hook) grid.append(block('The 3-second hook for a short', c.shorts_hook));
+      if (c.shorts_hook) grid.append(block('The 3-second hook for a short', linked('p', '', c.shorts_hook, r)));
       if (c.first_build?.length) grid.append(block('First build (one day)', list(c.first_build)));
       if (c.later?.length) grid.append(block('Later', list(c.later)));
       if (c.risks?.length) grid.append(block('Risks', list(c.risks)));
@@ -177,8 +269,9 @@
       const sc = mk('div', 'scores');
       for (const [k, lab] of SC) { const s = mk('div', 'sc'); s.append(mk('b', '', r[k]), lab); sc.append(s); }
       body.append(sc);
-      if (Number.isFinite(cv)) body.append(block(`Confidence ${cv}%: chance a one-day prototype is worth taking further (judgment, not data)`, mk('p', 'ev', r.confidence_why || '')));
-      body.append(block('Why the data likes it', mk('p', 'ev', r.evidence)));
+      if (Number.isFinite(cv)) body.append(block(`Confidence ${cv}%: chance a one-day prototype is worth taking further (judgment, not data)`, linked('p', 'ev', r.confidence_why || '', r)));
+      body.append(block('Why the data likes it', linked('p', 'ev', r.evidence, r)));
+      if (since) body.append(block(since.moved ? `Numbers moved since ${since.label}: worth a second look` : `Holds since ${since.label}: none of its ${since.n} numbers moved much, so the idea and its scores stay (its evidence above still quotes the numbers from when it was written)`, mk('p', 'ev', (since.moved ? 'Biggest moves: ' : 'Biggest changes: ') + since.top.join(' · ') + '.')));
       if (r.elsewhere) body.append(block(`${r.group} on the other platforms`, mk('p', 'ev', r.elsewhere)));
       if (refs.length) {
         const lr = mk('div', 'linkrow'); refs.forEach((x) => lr.append(link(x.url, `${x.name} ↗`)));
@@ -204,26 +297,44 @@
         opts.forEach((o, i) => {
           const n = i + 1, pr = ways[n];
           const row = mk('div', 'way');
-          const txt = mk('div', 'wtxt'); const nm = mk('b', '', `${n}. ${o.name}`); txt.append(nm, `: ${o.how}`);
-          if (o.why) txt.append(mk('div', 'ev', o.why));
+          const txt = mk('div', 'wtxt'); const nm = mk('b', '', `${n}. ${o.name}`); txt.append(nm, linked('span', '', `: ${o.how}`, r));
+          if (o.why) txt.append(linked('div', 'ev', o.why, r));
+          const fbKey = `fb:${r.id}:${n}`;
           if (pr) {
             const line = mk('div', 'pline');
             line.append(mk('span', 'chip pst ' + (pr.status || 'building'), PSTATE[pr.status] || 'Building'));
-            if (safeUrl(pr.link)) line.append(link(pr.link, 'Play it ↗'));
+            // played from its folder next to the workspace (this page is out/ or history/<run>/)
+            if (pr.dir && !/^([a-z]:|\/)/i.test(pr.dir)) { const lp = mk('a', '', 'Play it ↗'); lp.href = (META.where === 'history' ? '../../' : '../') + pr.dir.replace(/\/?$/, '/') + 'index.html'; lp.target = '_blank'; lp.title = 'Opens its index.html on this computer; two windows make two players'; line.append(lp); }
+            if (safeUrl(pr.link)) line.append(link(pr.link, 'Public link ↗'));
+            else {
+              const pb = mk('button', 'btn xs', 'Get public link'); pb.type = 'button';
+              pb.title = 'Copies a prompt for a round that connects your Multiplayer Agent account, checks the analytics, publishes it and records the link (uses the feedback box, if any)';
+              pb.addEventListener('click', () => copy(PROMPTS.publish(r, store.get(fbKey, '').trim(), o, n, pr), pb));
+              line.append(pb);
+            }
             const vk = `verdict:${r.id}:${n}`, cur = store.get(vk, '');
             line.append(mk('span', 'muted', 'Verdict:'));
-            for (const [v, lab] of VERDICTS) {
-              const vb = mk('button', 'btn xs' + (cur === v ? ' on' : ''), lab); vb.type = 'button';
+            for (const [v, lab, tip] of VERDICTS) {
+              const vb = mk('button', 'btn xs' + (cur === v ? ' on' : ''), lab); vb.type = 'button'; vb.title = tip;
               vb.addEventListener('click', () => { store.set(vk, cur === v ? '' : v); dash.draw('ideas'); });
               line.append(vb);
             }
             txt.append(line, mk('div', 'pdir muted', [pr.note, `round ${pr.round || 1}`, pr.dir].filter(Boolean).join(' · ')));
+            if (cur === 'advance') {
+              // what to change next: typed or said; Next round (or Get public link) sends it
+              const fb = mk('div', 'fbbox');
+              const fta = mk('textarea'); fta.rows = 3; fta.value = store.get(fbKey, '');
+              fta.placeholder = 'What should change in the next round? Type it or press Talk, then press Next round.';
+              fta.addEventListener('input', () => store.set(fbKey, fta.value));
+              const fbar = mk('div', 'fbbar'); fbar.append(micButton(fta, (v) => store.set(fbKey, v)), mk('span', 'muted', 'Next round, on the right, copies a prompt with this.'));
+              fb.append(fta, fbar); txt.append(fb);
+            }
           }
           const oc = num(o.confidence);
           const pct = mk('div', 'oconf ' + (Number.isFinite(oc) ? confClass(oc) : ''), Number.isFinite(oc) ? oc + '%' : '');
           if (Number.isFinite(oc)) pct.title = `Confidence that this way is worth taking further: ${oc}%`;
           const go = mk('button', 'btn pgo', pr ? 'Next round' : 'Prototype'); go.type = 'button';
-          go.addEventListener('click', () => copy(PROMPTS.way(r, c, ta.value.trim(), o, n, pr), go));
+          go.addEventListener('click', () => copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go));
           row.append(txt, pct, go);
           wl.append(row);
         });

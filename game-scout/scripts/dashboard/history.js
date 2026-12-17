@@ -43,12 +43,31 @@
     drawReport(); drawChanges(); drawTrend(); drawSaved();
   }
 
+  // ---- day bar: each run's own page sits in history/<run id>/game-scout.html; step between them
+  (function dayNav() {
+    const nav = $('#daynav'); if (!nav) return;
+    const pages = (META.pages || []).slice().sort();   // run ids sort by date
+    const i = pages.indexOf(cur.id), olderId = pages[i - 1], newerId = pages[i + 1];
+    const href = (id) => (META.where === 'history' ? `../${id}/game-scout.html` : `../history/${id}/game-scout.html`);
+    const runOf = (id) => RUNS.find((r) => r.id === id) || { id };
+    const day = (r) => { const t = Date.parse(r.at); return Number.isFinite(t) ? d3.timeFormat('%b %-d')(new Date(t)) : r.id; };
+    const a = (id, text, title) => { const e = mk('a', 'btn', text); e.title = title; if (id) e.href = href(id); else { e.setAttribute('aria-disabled', 'true'); e.style.opacity = '.5'; e.style.pointerEvents = 'none'; } return e; };
+    const t = Date.parse(cur.at);
+    nav.append(a(olderId, olderId ? '← ' + day(runOf(olderId)) : '← no earlier run', 'The run before this one'),
+      mk('strong', 'dayname', Number.isFinite(t) ? d3.timeFormat('%A, %b %-d, %Y · %-I:%M %p')(new Date(t)) : cur.id),
+      a(newerId, newerId ? day(runOf(newerId)) + ' →' : 'newest run', 'The run after this one'));
+    if (META.where === 'history') { const l = mk('a', 'btn', 'Latest ⇥'); l.href = '../../out/game-scout.html'; l.title = 'The newest run'; nav.append(l); }
+  })();
+  // the compared run's tables, for the shortlist's "holds since" check
+  const setPrev = () => { const r = earlier.find((x) => x.id === vs); window.gsPrev = r ? { run: r.id, label: label(r), tables: r.tables } : null; };
+  setPrev(); window.dash?.draw('ideas');
+
   // ---- run bar
   $('#runName').textContent = label(cur);
   const vsSel = $('#vsSel');
   vsSel.replaceChildren(new Option('nothing', ''), ...earlier.map((r) => new Option(label(r), r.id)));
   vsSel.value = vs;
-  vsSel.addEventListener('change', () => { vs = vsSel.value; syncHash(); drawReport(); drawChanges(); });
+  vsSel.addEventListener('change', () => { vs = vsSel.value; setPrev(); syncHash(); drawReport(); drawChanges(); window.dash?.draw('ideas'); });
   const older = RUNS.filter((r) => !r.current && !r.tables).length;
   if (older) $('#refreshNote').textContent = `${older} older run${older > 1 ? 's' : ''} only in the table below (rebuild with --history to compare further back)`;
   async function copy(text, onFail) {
