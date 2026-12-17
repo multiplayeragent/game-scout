@@ -366,6 +366,79 @@
   dash.draw('ideas', drawIdeas('ideas'));
   dash.draw('roblox_ideas', drawIdeas('roblox_ideas'));
 
+  // ---------- top 10 to prototype, by the numbers (cross/top10.mjs)
+  const httpsImg = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || '');
+  const hoverLink = (g) => {
+    const a = mk('a', 'gm', g.name); const u = safeUrl(g.url); if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; }
+    a.addEventListener('mouseenter', () => showCard(a, g)); a.addEventListener('mouseleave', hideCard);
+    return a;
+  };
+  const drawTop = (src) => (el) => {
+    const rows = DATA[src] || [];
+    if (!rows.length) { el.textContent = 'Not collected in this run.'; el.className = 'muted'; return; }
+    const t = mk('table', 'tops'), tb = mk('tbody');
+    const row = (r) => {
+      const tr = mk('tr'); tr.append(mk('td', 'rk', r.rank));
+      const ti = mk('td'); if (httpsImg(r.img)) { const im = mk('img', src === 'top_roblox' ? 'sq' : ''); im.src = r.img; im.alt = ''; im.addEventListener('error', () => im.remove()); ti.append(im); } tr.append(ti);
+      const main = mk('td');
+      main.append(hoverLink({ name: r.name, url: r.url, img: r.img, platform: src === 'top_roblox' ? 'Roblox' : 'Steam', detail: String(r.facts || '').split(' · ') }), ' ', mk('span', 'vchip ' + r.verdict, r.verdict));
+      main.append(mk('div', 'why', r.why));
+      if (r.similar_examples) main.append(mk('div', 'why', (src === 'top_roblox' ? 'Closest: ' : 'Similar breakouts: ') + r.similar_examples));
+      main.append(mk('div', 'parts', `demand ${r.demand} · momentum ${r.momentum} · room ${r.room} · odds ${r.odds}`));
+      tr.append(main, mk('td', 'scr', r.score));
+      return tr;
+    };
+    rows.filter((r) => r.list !== 'crowded').forEach((r) => tb.append(row(r)));
+    const crowded = rows.filter((r) => r.list === 'crowded');
+    if (crowded.length) { const h = mk('tr', 'crowdhead'), td = mk('td', '', 'Popular, but saturated: most-played games whose kind is crowded'); td.colSpan = 4; h.append(td); tb.append(h); crowded.forEach((r) => tb.append(row(r))); }
+    t.append(tb); el.replaceChildren(t);
+  };
+  dash.draw('topSteam', drawTop('top_steam'));
+  dash.draw('topRoblox', drawTop('top_roblox'));
+
+  // ---------- has this game been made? (ask.mjs → data/asks.json): copy a prompt; the answers show after a rebuild
+  const ASKS = window.GS_ASKS || [];
+  const VERD = { made: 'already made', similar: 'similar games exist', 'not found': 'nothing close found' };
+  PROMPTS.ask = (q, parent) => parent
+    ? `Use the game-scout skill to answer a follow-up on the "Has this game been made?" question ${parent.id} ("${parent.q}").${dirNote}\n\nFollow-up: ${q}`
+    : `Use the game-scout skill to check whether this game has been made.${dirNote}\n\nThe game: ${q}`;
+  (() => {
+    const form = document.getElementById('askform'), inp = document.getElementById('askq');
+    if (!form) return;
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (inp.value.trim()) copy(PROMPTS.ask(inp.value.trim()), form.querySelector('button')); });
+    const peek = document.getElementById('askpeek'); if (peek) peek.textContent = ASKS.length ? `${ASKS.length} asked` : '';
+  })();
+  dash.draw('asks', (el) => {
+    const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const turn = (t, i) => {
+      const d = mk('div', 'turn'); if (i) d.append(mk('div', 'qq', t.q));
+      const an = t.answer || {};
+      if (an.status !== 'done') d.append(mk('span', 'vchip pending', "waiting for Claude's web search"));
+      else {
+        const tags = mk('div');
+        if (an.verdict) tags.append(mk('span', 'vchip ' + an.verdict.replace(' ', ''), VERD[an.verdict] || an.verdict), ' ');
+        if (an.crowded) tags.append(mk('span', 'vchip ' + an.crowded, an.crowded));
+        d.append(tags, mk('div', 'sumt', an.summary));
+        if (an.games?.length) { d.append(mk('div', 'lbl', 'From the web')); const ul = mk('ul'); for (const g of an.games) { const li = mk('li'); li.append(hoverLink({ ...g, blurb: g.note }), mk('span', 'muted', ` · ${g.platform}${g.note ? ' — ' + g.note : ''}`)); ul.append(li); } d.append(ul); }
+      }
+      if (t.local?.length) { d.append(mk('div', 'lbl', "In this run's data")); const ul = mk('ul'); for (const g of t.local) { const li = mk('li'); li.append(hoverLink(g), mk('span', 'muted', ` · ${g.platform} · ${(g.detail || []).join(' · ')}`)); ul.append(li); } d.append(ul); }
+      return d;
+    };
+    el.replaceChildren(...ASKS.map((a) => {
+      const det = mk('details', 'ask'), sm = mk('summary');
+      sm.append(mk('b', '', a.q));
+      if (a.answer?.verdict) sm.append(mk('span', 'vchip ' + a.answer.verdict.replace(' ', ''), VERD[a.answer.verdict] || a.answer.verdict));
+      sm.append(mk('span', 'when', when(a.at) + (a.follow?.length ? ` · ${a.follow.length} follow-up${a.follow.length > 1 ? 's' : ''}` : '')));
+      const body = mk('div', 'body');
+      [a, ...(a.follow || [])].forEach((t, i) => body.append(turn(t, i)));
+      const fu = mk('form', 'fu'), fi = mk('input'); fi.placeholder = 'Follow-up question about this game'; fi.maxLength = 500;
+      const go = mk('button', 'btn', 'Copy follow-up prompt'); go.type = 'submit';
+      fu.addEventListener('submit', (e) => { e.preventDefault(); if (fi.value.trim()) copy(PROMPTS.ask(fi.value.trim(), a), go); });
+      fu.append(fi, go); body.append(fu);
+      det.append(sm, body); return det;
+    }));
+  });
+
   // ---------- genre × platform heatmaps
   dash.draw('heat', (el) => {
     const STORES = ['Roblox', 'Google Play', 'App Store', 'Steam'];

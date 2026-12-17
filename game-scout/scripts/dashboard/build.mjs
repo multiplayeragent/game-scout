@@ -64,6 +64,9 @@ const reports = existsSync('reports') ? readdirSync('reports').filter((f) => f.e
   return { file: f, title: (head.match(/^#\s+(.+)$/m) || [])[1] || f, focus: ((head.match(/^focus:\s*(.+)$/m) || [])[1] || '').trim() };
 }) : [];
 // prototypes the build sessions recorded (ideas/proto.mjs), shown beside each way to build an idea
+// questions asked with ask.mjs ("Has this game been made?")
+let asks = [];
+try { asks = JSON.parse(readFileSync('data/asks.json', 'utf8')); } catch {}
 let protos = {};
 try { protos = JSON.parse(readFileSync('data/prototypes.json', 'utf8')); } catch {}
 // folders relative to the workspace (as proto.mjs records them), never a full path: the page may be shared
@@ -84,7 +87,7 @@ const pages = runs.filter((r) => r.id === current.id || existsSync(join('history
 const page = (where) => { const meta = { built: new Date().toISOString(), dir: basename(resolve('.')), run: current.id, where, pages };
   return readFileSync(join(here, 'template.html'), 'utf8')
   .replace('/*__D3__*/', () => safe(d3))
-  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};${groupsJs}`))
+  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};window.GS_ASKS=${JSON.stringify(asks)};${groupsJs}`))
   .replace('/*__APP__*/', () => safe(app))
   .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8'))); };
 const html = page('out');

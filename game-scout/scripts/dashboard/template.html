@@ -146,6 +146,40 @@
   .chgc ol { margin: 0; padding-left: 1.3em; font-size: 13px; } .chgc li { margin: 3px 0; }
   .chgc .muted { font-size: 13px; }
   #trend tr.cur td { font-weight: 600; }
+
+  /* has it been made */
+  .askform { display: flex; gap: 8px; margin: 6px 0 12px; }
+  .askform input, .ask .fu input { flex: 1; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r); font: inherit; background: var(--panel); color: var(--fg); }
+  .ask { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); margin: 6px 0; }
+  .ask > summary { padding: 8px 12px; cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+  .ask > summary b { flex: 1; }
+  .ask .when { color: var(--muted); font-size: 12px; }
+  .ask .body { padding: 0 12px 10px; }
+  .ask .turn { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; }
+  .ask .turn:first-child { border-top: 0; margin-top: 0; }
+  .ask .qq { font-weight: 600; margin-bottom: 4px; }
+  .ask .sumt { margin: 4px 0; }
+  .ask ul { margin: 4px 0 6px; padding-left: 18px; } .ask li { margin: 2px 0; font-size: 14px; }
+  .ask .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 6px; }
+  .ask .fu { display: flex; gap: 8px; margin-top: 10px; }
+  .vchip { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .vchip.made, .vchip.saturated { background: #fde2e1; color: #a12a22; }
+  .vchip.similar, .vchip.crowded { background: #fff0c9; color: #8a5a00; }
+  .vchip.notfound, .vchip.open { background: #dcf3e2; color: #1d6b34; }
+  .vchip.pending { background: var(--line); color: var(--muted); }
+  /* top 10 */
+  .topgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 1000px) { .topgrid { grid-template-columns: 1fr; } }
+  .topgrid h3 { margin: 6px 0; }
+  .tops { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tops td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+  .tops .rk { color: var(--muted); width: 18px; }
+  .tops img { width: 64px; height: 30px; object-fit: cover; border-radius: 3px; } .tops img.sq { width: 30px; }
+  .tops .scr { font-weight: 700; font-size: 15px; text-align: right; }
+  .tops .why { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tops .parts { color: var(--muted); font-size: 11px; }
+  .tops tr.crowdhead td { font-weight: 600; padding-top: 14px; color: var(--bad); border-top: 0; }
+  details.how { margin: 4px 0 10px; } details.how > summary { cursor: pointer; color: var(--accent); }
 </style>
 <script>
   // theme: "auto" follows the system; the choice is kept in this browser
@@ -224,6 +258,15 @@
     </table></div>
   </details></section>
 
+  <section id="ask"><details class="sec" open>
+    <summary><h2>Has this game been made?</h2><span class="peek" id="askpeek"></span></summary>
+    <form id="askform" class="askform">
+      <input id="askq" type="text" maxlength="500" placeholder="A game or an idea, e.g. &quot;co-op lighthouse keeper where storms knock out the light&quot;" autocomplete="off">
+      <button class="btn" type="submit">Copy search prompt</button>
+    </form>
+    <div id="asks" data-draw="asks"></div>
+  </details></section>
+
   <section id="shortlist"><details class="sec" open>
     <summary><h2>The shortlist: game concepts to prototype</h2></summary>
     <dl class="key">
@@ -242,6 +285,29 @@
     <summary><h2>Roblox shortlist</h2><span class="peek">ideas for Roblox players</span></summary>
     <p class="sub">From what Roblox players play now. Same buttons as above. Prototypes are browser games.</p>
     <div class="ideas" data-draw="roblox_ideas"></div>
+  </details></section>
+
+  <section id="top10"><details class="sec" open>
+    <summary><h2>Top 10 to prototype, by the numbers</h2><span class="peek">Steam and Roblox, with how crowded each kind is</span></summary>
+    <details class="how"><summary>How the score works</summary>
+      <dl class="key">
+        <dt>Score</dt><dd>30% demand + 20% momentum + 30% room + 20% odds, each 0–100 against the other candidates</dd>
+        <dt>Demand</dt><dd>Steam: reviews per day since release. Roblox: players now</dd>
+        <dt>Momentum</dt><dd>Steam: how new it is. Roblox: players vs 30 days earlier (age if no history)</dd>
+        <dt>Room</dt><dd>Fewer similar games is better; ones made in the last 90 days count double, Roblox title look-alikes triple</dd>
+        <dt>Odds</dt><dd>Steam: share of similar games that passed 500 reviews. Roblox: share of its sub-genre with 1,000+ playing</dd>
+        <dt>Similar</dt><dd>Steam: released in the collected window, sharing 2 of its 5 defining tags. Roblox: same sub-genre on the lists</dd>
+        <dt>Look-alikes</dt><dd>Roblox games with the same title pattern ("Steal a …") or a shared title word in the same genre</dd>
+        <dt>open · crowded · saturated</dt><dd>Room 60+ · 30–59 · under 30</dd>
+        <dt>Candidates</dt><dd>Steam: self-published breakouts in the window. Roblox: the games on its lists</dd>
+        <dt>One per kind</dt><dd>A game too close to a higher one is skipped; Roblox keeps 2 per sub-genre at most</dd>
+        <dt>Limits</dt><dd>Roblox only counts games on its lists, so its crowding is undercounted. Self-published includes big studios that publish their own games. The weights are a choice</dd>
+      </dl>
+    </details>
+    <div class="topgrid">
+      <div><h3>Steam</h3><div data-draw="topSteam"></div></div>
+      <div><h3>Roblox</h3><div data-draw="topRoblox"></div></div>
+    </div>
   </details></section>
 
   <section id="steam" data-need="summary"><details class="sec">

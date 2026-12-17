@@ -72,7 +72,7 @@ function step(file, a) {
 await Promise.all(Object.entries(CHAINS)
   .filter(([g]) => (!only || only.includes(g)) && !skip.includes(g))
   .map(async ([, steps]) => { for (const [f, a] of steps) if (!(await step(f, a))) return; }));
-for (const f of ['cross/analyze.mjs', 'dashboard/build.mjs']) await step(f, []);
+for (const f of ['cross/analyze.mjs', 'cross/top10.mjs', 'dashboard/build.mjs']) await step(f, []);
 
 writeFileSync('data/last-run.json', JSON.stringify({ at: at.toISOString(), runId, mode, report }, null, 1));
 console.log(`\nRun ${runId} (${mode}) in ${mins(t00)} min:\n` + report.map((s) => `${s.ok ? 'ok  ' : 'FAIL'} ${s.step} (${s.minutes} min)`).join('\n'));

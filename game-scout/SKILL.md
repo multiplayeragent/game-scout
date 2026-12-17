@@ -78,6 +78,19 @@ The page's "Copy write-up prompt" button asks for a written sub-report. When one
 - Save it as `reports/<run id>-<slug>.md`, starting with `# <value>: <one-line finding>` and then the line `focus: <kind>:<value>` (the prompt gives both). Rebuild the dashboard: the page links every write-up whose focus matches the open sub-report.
 - If the user wants an idea from it on the shortlist, add it through Workflow 2.
 
+## Workflow 5: "Has this game been made?"
+
+The page's search box copies a prompt that starts "Use the game-scout skill to check whether this game has been made"; each question's dropdown copies one for a follow-up ("…answer a follow-up on the "Has this game been made?" question <id>").
+
+1. Save the question and search this run's data: `node "$S/ask.mjs" "<the game>"` (a follow-up: `node "$S/ask.mjs" "<follow-up>" --parent <id>`). It prints the question's id, its turn number (0 for a new question) and the matches from the workspace's data. For a follow-up it also prints the thread so far: read it first.
+2. Search the web (Steam, Roblox, itch.io, CrazyGames, Poki, the mobile stores, YouTube, Reddit) for whether the game, or something close, exists. Use the local matches as leads.
+3. Write a JSON file in the scratch space: `{ "verdict": "made" | "similar" | "not found", "crowded": "open" | "crowded" | "saturated", "summary": "2–4 plain sentences: does it exist, who made it, how it did, how crowded the idea is", "games": [{ "name", "platform", "url": "https://…", "note": "how close it is and how it did" }] }`, up to 8 games, closest first, each with a real link you found.
+4. Save it: `node "$S/ask.mjs" --answer <id> <turn> <file>`, then rebuild the dashboard. Answer the user in chat too, in a few lines.
+
+## The top 10, by the numbers
+
+`cross/top10.mjs` runs after `cross/analyze.mjs` and writes `out/top_steam.csv` and `out/top_roblox.csv`: an objective top 10 per platform with how crowded each kind of game is. Score = 30% demand + 20% momentum + 30% room + 20% odds, each a percentile among the candidates (Steam: self-published breakouts in the collected window; Roblox: the games on its lists). Room counts similar games (Steam: sharing 2 of the 5 defining tags; Roblox: the same sub-genre, plus title look-alikes such as "Steal a …"), the last 90 days counted double. Odds is the share of similar games that broke out, shrunk toward the platform's rate. One game per kind; under each list, the most-played games whose kind is saturated. The page's "How the score works" has the method and the limits. Quote it as a formula, not as Claude's judgment; the shortlist is where judgment goes.
+
 ## Adding a source ("build your own portal")
 
 Users can add any platform with public numbers: another game site, a store chart, their own analytics export. `references/add-a-source.md` explains the small contract a collector meets, after which the analysis, the web section and the heatmap pick the new source up without any page edits. `references/sources.md` lists every current source, what its numbers mean and its limits; read it when a number looks odd or a collector fails.
