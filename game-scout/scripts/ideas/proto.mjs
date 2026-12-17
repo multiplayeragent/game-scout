@@ -1,6 +1,6 @@
 // Record a prototype's state, so the dashboard shows it beside the way to build the idea it came from.
 // Run from the workspace:
-//   node "$S/ideas/proto.mjs" <idea id> <way number, 1-10> --dir <prototype folder> [--status building|playable|blocked]
+//   node "$S/ideas/proto.mjs" <idea id | ask-<question id>> <way number, 1-10> --dir <prototype folder> [--status building|playable|blocked]
 //        [--link https://…] [--note "one line"] [--round N]
 // Writes data/prototypes.json: { "<idea id>": { "<way>": { dir, status, link, note, round, at } } }.
 // The folder is kept relative to the workspace; the page shows only its name.
@@ -14,7 +14,8 @@ const n = Number(way);
 if (!id || !(n >= 1 && n <= 10)) { console.error('usage: proto.mjs <idea id> <way 1-10> --dir <folder> [--status …] [--link …] [--note …] [--round N]'); process.exit(1); }
 
 const ideas = ['data/ideas.json', 'data/roblox_ideas.json'].flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).ideas || [] : []));
-if (!ideas.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json or data/roblox_ideas.json`); process.exit(1); }
+const asks = existsSync('data/asks.json') ? JSON.parse(readFileSync('data/asks.json', 'utf8')) : [];
+if (!ideas.some((x) => x.id === id) && !asks.some((a) => 'ask-' + a.id === id)) { console.error(`no idea "${id}" in data/ideas.json, data/roblox_ideas.json or data/asks.json (ask-<id>)`); process.exit(1); }
 const status = flag('status');
 if (status && !['building', 'playable', 'blocked'].includes(status)) { console.error('--status must be building, playable or blocked'); process.exit(1); }
 const link = flag('link');

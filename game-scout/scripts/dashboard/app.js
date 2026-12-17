@@ -404,10 +404,18 @@
   PROMPTS.ask = (q, parent) => parent
     ? `Use the game-scout skill to answer a follow-up on the "Has this game been made?" question ${parent.id} ("${parent.q}").${dirNote}\n\nFollow-up: ${q}`
     : `Use the game-scout skill to check whether this game has been made.${dirNote}\n\nThe game: ${q}`;
+  // prototyping a question's idea: "Just make it" (no search), Prototype after the search, Next round, Research later
+  PROMPTS.askMake = (q) => `Use the game-scout skill to prototype my own game idea, without searching first (Just make it).${dirNote}\n\nThe game: ${q}`;
+  PROMPTS.askProto = (a, notes, pr) => pr
+    ? `Use the game-scout skill to do the next round of the prototype for my "Has this game been made?" idea ${a.id} ("${a.q}").${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
+    : `Use the game-scout skill to prototype my "Has this game been made?" idea ${a.id}.${dirNote}\n\nThe game: ${a.q}${notes ? `\n\nMy notes:\n${notes}` : ''}`;
+  PROMPTS.askResearch = (a) => `Use the game-scout skill to research games like my "Has this game been made?" idea ${a.id} (it was made without the search).${dirNote}\n\nThe game: ${a.q}`;
   (() => {
     const form = document.getElementById('askform'), inp = document.getElementById('askq');
     if (!form) return;
     form.addEventListener('submit', (e) => { e.preventDefault(); if (inp.value.trim()) copy(PROMPTS.ask(inp.value.trim()), form.querySelector('button')); });
+    const mkb = document.getElementById('askmake');
+    mkb?.addEventListener('click', () => { if (inp.value.trim()) copy(PROMPTS.askMake(inp.value.trim()), mkb); else inp.focus(); });
     const peek = document.getElementById('askpeek'); if (peek) peek.textContent = ASKS.length ? `${ASKS.length} asked` : '';
   })();
   dash.draw('asks', (el) => {
@@ -415,7 +423,8 @@
     const turn = (t, i) => {
       const d = mk('div', 'turn'); if (i) d.append(mk('div', 'qq', t.q));
       const an = t.answer || {};
-      if (an.status !== 'done') d.append(mk('span', 'vchip pending', "waiting for Claude's web search"));
+      if (an.status === 'none') d.append(mk('div', 'muted', 'Not researched: made without the search.'));
+      else if (an.status !== 'done') d.append(mk('span', 'vchip pending', "waiting for Claude's web search"));
       else {
         const tags = mk('div');
         if (an.verdict) tags.append(mk('span', 'vchip ' + an.verdict.replace(' ', ''), VERD[an.verdict] || an.verdict), ' ');
@@ -429,6 +438,8 @@
     el.replaceChildren(...ASKS.map((a) => {
       const det = mk('details', 'ask'), sm = mk('summary');
       sm.append(mk('b', '', a.q));
+      const pr = (PROTOS['ask-' + a.id] || {})[1];
+      if (pr) { const pb0 = mk('span', 'chip pst ' + (pr.status || 'building'), 'prototype · ' + (PSTATE[pr.status] || 'Building')); pb0.title = [pr.note, pr.dir].filter(Boolean).join(' · '); sm.append(pb0); }
       if (a.answer?.verdict) sm.append(mk('span', 'vchip ' + a.answer.verdict.replace(' ', ''), VERD[a.answer.verdict] || a.answer.verdict));
       sm.append(mk('span', 'when', when(a.at) + (a.follow?.length ? ` · ${a.follow.length} follow-up${a.follow.length > 1 ? 's' : ''}` : '')));
       const body = mk('div', 'body');
@@ -436,6 +447,23 @@
       const fu = mk('form', 'fu'), fi = mk('input'); fi.placeholder = 'Follow-up question about this game'; fi.maxLength = 500;
       const go = mk('button', 'btn', 'Copy follow-up prompt'); go.type = 'submit';
       fu.addEventListener('submit', (e) => { e.preventDefault(); if (fi.value.trim()) copy(PROMPTS.ask(fi.value.trim(), a), go); });
+      // prototype it once the search is done (or skipped); research one made without the search
+      const acts = mk('div', 'pline');
+      if (a.answer?.status === 'none') { const rb = mk('button', 'btn xs', 'Research games like it'); rb.type = 'button'; rb.title = 'Copies a prompt that searches for games like it'; rb.addEventListener('click', () => copy(PROMPTS.askResearch(a), rb)); acts.append(rb); }
+      if (pr) {
+        if (pr.dir && !/^([a-z]:|\/)/i.test(pr.dir)) { const lp = mk('a', '', 'Play it ↗'); lp.href = (META.where === 'history' ? '../../' : '../') + pr.dir.replace(/\/?$/, '/') + 'index.html'; lp.target = '_blank'; acts.append(lp); }
+        if (safeUrl(pr.link)) acts.append(link(pr.link, 'Public link ↗'));
+      }
+      const fbKey = 'fb:ask-' + a.id;
+      if (a.answer?.status === 'none' || a.answer?.status === 'done' || pr) {
+        const pg = mk('button', 'btn xs', pr ? 'Next round' : 'Prototype it'); pg.type = 'button';
+        pg.title = pr ? 'Copies a prompt that sends the notes below to the same game' : 'Copies a prompt that builds it as a game on your computer';
+        pg.addEventListener('click', () => copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg)); acts.append(pg);
+      }
+      if (acts.childNodes.length) {
+        body.append(acts);
+        if (pr) { const fta = mk('textarea'); fta.rows = 2; fta.placeholder = 'What should change in the next round?'; fta.value = store.get(fbKey, ''); fta.addEventListener('input', () => store.set(fbKey, fta.value)); fta.style.width = '100%'; body.append(fta); }
+      }
       fu.append(fi, go); body.append(fu);
       det.append(sm, body); return det;
     }));

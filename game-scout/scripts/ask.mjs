@@ -1,12 +1,15 @@
 // "Has this game been made?": questions about a game or an idea, kept with their answers and follow-ups
 // in data/asks.json, which the dashboard shows as a list of dropdowns. Run from the workspace folder.
 //
-//   node <skill>/scripts/ask.mjs "<question>" [--parent <id>]
+//   node <skill>/scripts/ask.mjs "<question>" [--parent <id>] [--no-search]
+//       --no-search ("Just make it"): saves the idea without searching, to prototype it at once.
 //       Saves the question (a follow-up when --parent is given), searches this workspace's data (Steam releases,
 //       the Roblox lists, the web portals) and prints the matches as JSON, with the question's id and turn number.
 //   node <skill>/scripts/ask.mjs --answer <id> <turn> <answer.json>
-//       Saves Claude's web-search answer for that turn: { "verdict": "made" | "similar" | "not found",
+//       Saves Claude's web-search answer for that turn: { "title": "2–4 word working title", "verdict": "made" | "similar" | "not found",
 //       "crowded": "open" | "crowded" | "saturated", "summary": "…", "games": [{ "name", "platform", "url", "note" }] }
+//   node <skill>/scripts/ask.mjs --research <id>
+//       Searches this workspace's data for a question saved with --no-search and marks it waiting for the web search.
 //   node <skill>/scripts/ask.mjs --remove <id>
 // Then rebuild the dashboard (dashboard/build.mjs) so the page shows it.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -80,7 +83,11 @@ export function searchLocal(q, n = 12) {
 const args = process.argv.slice(2);
 const flag = (f) => { const i = args.indexOf(f); return i >= 0 ? args.splice(i, 2)[1] : null; };
 const asks = load(), at = new Date().toISOString();
-if (args[0] === '--remove') { save(asks.filter((a) => a.id !== args[1])); console.log('removed', args[1]); }
+if (args[0] === '--research') {
+  const a = asks.find((x) => x.id === args[1]); if (!a) { console.error('no question', args[1]); process.exit(1); }
+  a.local = searchLocal(a.q); a.answer = { status: 'pending' }; save(asks);
+  console.log(JSON.stringify({ id: a.id, turn: 0, q: a.q, local: a.local }, null, 1));
+} else if (args[0] === '--remove') { save(asks.filter((a) => a.id !== args[1])); console.log('removed', args[1]); }
 else if (args[0] === '--answer') {
   const [, id, turn, file] = args;
   const a = asks.find((x) => x.id === id); if (!a) { console.error('no question', id); process.exit(1); }
@@ -88,10 +95,11 @@ else if (args[0] === '--answer') {
   const j = JSON.parse(readFileSync(file, 'utf8'));
   const games = (Array.isArray(j.games) ? j.games : []).filter((g) => /^https:\/\//.test(g.url || '')).slice(0, 8)
     .map((g) => ({ name: String(g.name || '').slice(0, 120), platform: String(g.platform || '').slice(0, 40), url: g.url, note: String(g.note || '').slice(0, 300) }));
-  t.answer = { status: 'done', verdict: String(j.verdict || ''), crowded: String(j.crowded || ''), summary: String(j.summary || '').slice(0, 1500), games, at };
+  t.answer = { status: 'done', title: String(j.title || '').slice(0, 60), verdict: String(j.verdict || ''), crowded: String(j.crowded || ''), summary: String(j.summary || '').slice(0, 1500), games, at };
   save(asks); console.log('saved answer for', id, 'turn', turn);
 } else {
-  const parent = flag('--parent'), q = args.join(' ').trim().slice(0, 500);
+  const noSearch = args.includes('--no-search'); if (noSearch) args.splice(args.indexOf('--no-search'), 1);
+  const parent = flag('--parent'), q = args.join(' ').trim().slice(0, 2000);
   if (q.length < 2) { console.error('usage: ask.mjs "<question>" [--parent <id>]'); process.exit(1); }
   if (parent) {
     const a = asks.find((x) => x.id === parent); if (!a) { console.error('no question', parent); process.exit(1); }
@@ -101,7 +109,7 @@ else if (args[0] === '--answer') {
     save(asks);
     console.log(JSON.stringify({ id: a.id, turn: a.follow.length, thread: [a, ...a.follow.slice(0, -1)].map((t) => ({ q: t.q, summary: t.answer?.summary })), local }, null, 1));
   } else {
-    const a = { id: randomUUID().slice(0, 8), q, at, local: searchLocal(q), answer: { status: 'pending' }, follow: [] };
+    const a = { id: randomUUID().slice(0, 8), q, at, local: noSearch ? [] : searchLocal(q), answer: { status: noSearch ? 'none' : 'pending' }, follow: [] };
     asks.unshift(a); save(asks);
     console.log(JSON.stringify({ id: a.id, turn: 0, local: a.local }, null, 1));
   }
