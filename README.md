@@ -14,7 +14,7 @@ Watch the video: [The New Rules of Indie Game Development](https://youtu.be/g7a0
 - **Mobile:** the top charts per game category on the App Store and Google Play.
 - **Web:** CrazyGames, Y8, Playgama, PlayDrop and Poki, with the new games that are already big.
 - **Iterate from the page:** write notes on a concept, then copy a prompt to rewrite it, make 3 variants, or build a playable prototype.
-- **Confidence and ways to build it:** every concept shows a confidence score (the chance a one-day prototype is worth taking further) and up to 10 ways to build it, each with its own score and a Prototype button. Each prototype gets its own folder, and its line on the page shows whether it is building, playable or blocked, a Play it link and verdict buttons; Next round sends your new notes to the same folder.
+- **Confidence and ways to build it:** every concept shows a confidence score (the chance a one-day prototype is worth taking further) and up to 10 ways to build it, each with its own score and a Prototype button. Each prototype gets its own folder and stays on your computer until you ask for a public link. Its line on the page shows whether it is building, playable or blocked, a Play it link once it is public, and verdict buttons; Next round sends your new notes to the same folder.
 - **Run history:** every run is kept. Compare any two: each headline number shows its change, and a "What changed" section lists the kinds of game that grew or shrank and the games new to the lists.
 - **Sub-reports:** narrow the whole page to one kind of game, Steam tag or search word, see its numbers across runs, save it, and copy a prompt that has Claude write it up.
 - **Light, dark or auto**, remembered by your browser.
