@@ -48,7 +48,7 @@ if (!current) {
 }
 for (const f of readdirSync('out').filter((x) => x.endsWith('.csv'))) copyFileSync(join('out', f), join('history', current.id, f));
 const SLIM = { hits: ['appid', 'name', 'tags', 'reviews', 'est_revenue', 'url'], roblox_games: ['name', 'style', 'players_now', 'url'],
-  web: ['name', 'site', 'genre', 'group', 'plays', 'is_new', 'url'], ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'],
+  web: ['name', 'site', 'genre', 'group', 'plays', 'is_new', 'url'], ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'], roblox_ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'],
   roblox_styles: ['rank', 'style', 'group', 'games', 'players_now', 'share_pct', 'growth_30d_pct', 'new_share_pct'] };
 const slim = (name, rows) => (SLIM[name] ? rows.map((r) => Object.fromEntries(SLIM[name].map((k) => [k, r[k] ?? '']))) : rows);
 const runs = runDirs().map((m, i) => {

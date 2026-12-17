@@ -13,8 +13,8 @@ const [id, way] = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.sta
 const n = Number(way);
 if (!id || !(n >= 1 && n <= 10)) { console.error('usage: proto.mjs <idea id> <way 1-10> --dir <folder> [--status …] [--link …] [--note …] [--round N]'); process.exit(1); }
 
-const ideas = existsSync('data/ideas.json') ? JSON.parse(readFileSync('data/ideas.json', 'utf8')).ideas || [] : [];
-if (!ideas.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json`); process.exit(1); }
+const ideas = ['data/ideas.json', 'data/roblox_ideas.json'].flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).ideas || [] : []));
+if (!ideas.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json or data/roblox_ideas.json`); process.exit(1); }
 const status = flag('status');
 if (status && !['building', 'playable', 'blocked'].includes(status)) { console.error('--status must be building, playable or blocked'); process.exit(1); }
 const link = flag('link');

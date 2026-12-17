@@ -112,6 +112,8 @@
   .up { color: var(--ok); } .down { color: var(--bad); }
   #method { font-size: 13px; color: var(--muted); } #method li { margin: 4px 0; }
   /* runs, sub-reports, theme */
+  dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 12px; font-size: 13px; }
+  dl.key dt { font-weight: 600; } dl.key dd { margin: 0; color: var(--muted); }
   .daynav { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 14px; font-size: 13px; }
   .daynav .dayname { font-size: 1.05rem; } .daynav a.btn { text-decoration: none; }
   .runbar, .focusbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font-size: 13px; }
@@ -224,8 +226,22 @@
 
   <section id="shortlist"><details class="sec" open>
     <summary><h2>The shortlist: game concepts to prototype</h2></summary>
-    <p class="sub">Open a concept for its core loop, how the multiplayer works, the hook for a short, what to build on day one, and the games to look at. Scores (1–5 for demand, gap, buildable in a day, hook, multiplayer twist) are Claude's judgment, not data. So is the big percentage on each row: the chance that a one-day prototype is worth taking further. Each concept lists up to 10 ways to build it, each with its own confidence and a Prototype button that copies a prompt; once a prototype exists the button becomes Next round and the line shows its state, a Play it link and verdict buttons (Undecided, Advance, Kill: hover each). Advance opens a box to type or say (Talk) what to change; Next round copies a prompt with it, and Get public link copies one that publishes it with full analytics. Games named in a concept link to their page, with a card on hover. Each concept says whether its numbers still hold since the compared run. Write notes on any concept and copy a prompt to iterate on it with Claude; picks, notes and verdicts stay in this browser.</p>
+    <dl class="key">
+      <dt>23/25</dt><dd>Claude's score for demand, gap, build in a day, hook and multiplayer (1–5 each)</dd>
+      <dt>45%</dt><dd>Claude's confidence that a one-day prototype is worth more work</dd>
+      <dt>holds</dt><dd>Its numbers barely moved since the compared run (or "numbers moved")</dd>
+      <dt>Pick</dt><dd>Marks the idea; picks and notes stay in this browser</dd>
+      <dt>Prototype</dt><dd>Copies a prompt that builds that way as a game on your computer</dd>
+      <dt>Next round</dt><dd>Copies a prompt that sends your notes to the same game</dd>
+      <dt>Get public link</dt><dd>Copies a prompt that publishes it, with analytics checked</dd>
+    </dl>
     <div class="ideas" data-draw="ideas"></div>
+  </details></section>
+
+  <section id="roblox-shortlist" data-need="roblox_ideas"><details class="sec" open>
+    <summary><h2>Roblox shortlist</h2><span class="peek">ideas for Roblox players</span></summary>
+    <p class="sub">From what Roblox players play now. Same buttons as above. Prototypes are browser games.</p>
+    <div class="ideas" data-draw="roblox_ideas"></div>
   </details></section>
 
   <section id="steam" data-need="summary"><details class="sec">

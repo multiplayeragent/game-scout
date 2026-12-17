@@ -61,6 +61,15 @@ Prefer ideas that are cheap to test: one screen, one verb, readable in the first
 - `version`, `parent`, `history`: managed by `scripts/ideas/iterate.mjs` (see SKILL.md). New ideas start at version 1 with no parent.
 - Ranking is by total, then demand, then hook.
 
+## The Roblox shortlist: data/roblox_ideas.json
+
+When Roblox was collected, write 4–6 more ideas for Roblox players in `data/roblox_ideas.json`, in the same format as `data/ideas.json` (ids must differ from the main shortlist's). They show as their own section under the main shortlist, with the same buttons.
+
+- Build them on what Roblox players play now: the kinds of game in `roblox_styles.csv` (players, 30-day change, the share going to games under 6 months old) and the new games already big in `roblox_games.csv` and `rising.csv`.
+- The evidence quotes Roblox numbers. A plain-string ref is a game's name from `roblox_games.csv`: it gets the game's link, players now and icon.
+- On Roblox every game is multiplayer, so `mp_twist` scores how much the other players make the moment.
+- Prototypes are still browser games that test the hook: no Roblox code.
+
 ## Scores (1–5 each, total out of 25)
 
 They are judgment, and the dashboard says so. Be consistent and honest: a 5 should be rare.

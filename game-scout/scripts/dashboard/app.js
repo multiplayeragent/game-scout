@@ -213,10 +213,11 @@
   const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
   const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
 
-  dash.draw('ideas', (el) => {
-    const d = DATA.ideas || [];
+  const redrawIdeas = () => { dash.draw('ideas'); dash.draw('roblox_ideas'); };
+  const drawIdeas = (srcName) => (el) => {
+    const d = DATA[srcName] || [];
     el.replaceChildren();
-    if (!d.length) { el.append(mk('p', 'muted', 'No shortlist yet. Ask Claude to write one from this data.')); return; }
+    if (!d.length) { el.append(mk('p', 'muted', srcName === 'roblox_ideas' ? 'No Roblox shortlist in this run.' : 'No shortlist yet. Ask Claude to write one from this data.')); return; }
     const picks = store.get('picks', {});
     for (const r of d) {
       let refs = [], c = {};
@@ -238,7 +239,7 @@
       mid.append(title, mk('div', 'combo', [r.combo, r.group, c.players].filter(Boolean).join(' · ')), mk('div', 'one', c.logline || r.pitch));
       const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = 'Total of five 1–5 scores';
       const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button';
-      btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); dash.draw('ideas'); });
+      btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); redrawIdeas(); });
       const right = mk('div', 'right'); right.append(tot, btn);
       const cv = num(r.confidence);
       const conf = mk('div', 'conf ' + (Number.isFinite(cv) ? confClass(cv) : ''));
@@ -316,7 +317,7 @@
             line.append(mk('span', 'muted', 'Verdict:'));
             for (const [v, lab, tip] of VERDICTS) {
               const vb = mk('button', 'btn xs' + (cur === v ? ' on' : ''), lab); vb.type = 'button'; vb.title = tip;
-              vb.addEventListener('click', () => { store.set(vk, cur === v ? '' : v); dash.draw('ideas'); });
+              vb.addEventListener('click', () => { store.set(vk, cur === v ? '' : v); redrawIdeas(); });
               line.append(vb);
             }
             txt.append(line, mk('div', 'pdir muted', [pr.note, `round ${pr.round || 1}`, pr.dir].filter(Boolean).join(' · ')));
@@ -361,7 +362,9 @@
       det.append(sum, body);
       el.append(det);
     }
-  });
+  };
+  dash.draw('ideas', drawIdeas('ideas'));
+  dash.draw('roblox_ideas', drawIdeas('roblox_ideas'));
 
   // ---------- genre × platform heatmaps
   dash.draw('heat', (el) => {

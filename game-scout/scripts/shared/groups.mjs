@@ -40,6 +40,7 @@ const MATCH = {
   web: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.name, r.genre, r.group)),
   genres: (r, f) => (f.kind === 'group' ? r.group === f.value : true),
   ideas: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.idea, r.combo, r.group, r.pitch)),
+  roblox_ideas: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.idea, r.combo, r.group, r.pitch)),
 };
 export const FOCUS_KINDS = { group: 'Kind of game', tag: 'Steam tag', word: 'Search word' };
 export const filterRows = (source, rows, focus) => (!focus || !MATCH[source] ? rows : rows.filter((r) => MATCH[source](r, focus)));
@@ -53,7 +54,7 @@ export function totals(tables, focus) {
   const hits = t('hits'), rg = t('roblox_games'), web = t('web');
   const out = { steam_releases: null, steam_hits: hits.length, steam_rate: null, steam_revenue: sum(hits, 'est_revenue'),
     roblox_games: rg.length, roblox_players: sum(rg, 'players_now'), web_games: web.length, web_plays: sum(web, 'plays'),
-    rising: t('rising').length, ideas: t('ideas').length };
+    rising: t('rising').length, ideas: t('ideas').length, roblox_ideas: t('roblox_ideas').length };
   if (!focus) {
     const s = (tables.summary || [])[0] || {};
     Object.assign(out, { steam_releases: Number(s.releases) || null, steam_hits: Number(s.hits) || out.steam_hits, steam_rate: Number(s.hit_rate_pct) || null });
@@ -64,4 +65,4 @@ export function totals(tables, focus) {
   }
   return out;
 }
-export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles'];
+export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles', 'roblox_ideas'];
