@@ -250,7 +250,9 @@
       const nProto = Object.keys(ways).length;
       if (nProto) {
         const best = ['playable', 'building', 'blocked'].find((s) => Object.values(ways).some((p) => p.status === s)) || 'building';
-        title.append(mk('span', 'chip pst ' + best, (nProto > 1 ? nProto + ' prototypes · ' : 'Prototype · ') + PSTATE[best]));
+        const pb = mk('span', 'chip pst ' + best, `${nProto} prototype${nProto > 1 ? 's' : ''} · ${PSTATE[best]}`);
+        pb.title = 'Prototyping: ' + Object.entries(ways).map(([w, p]) => `way ${w} ${(PSTATE[p.status] || 'Building').toLowerCase()}`).join(' · ');
+        title.append(pb);
       }
       sum.append(mid, right, conf, mk('div', 'chev', '›'));
 
