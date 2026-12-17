@@ -235,15 +235,15 @@
       if (Number(r.version) > 1) title.append(mk('span', 'chip', 'v' + r.version));
       if (r.parent && Number(r.version) <= 1) title.append(mk('span', 'chip', 'variant of ' + r.parent));
       const since = sinceCheck(r);
-      if (since) { const s0 = mk('span', 'chip since ' + (since.moved ? 'moved' : 'holds'), since.moved ? 'numbers moved' : 'holds'); s0.title = `Since ${since.label}: ` + since.top.join(' · '); title.append(s0); }
+      if (since) { const s0 = mk('span', 'chip since ' + (since.moved ? 'moved' : 'holds'), since.moved ? 'numbers moved' : 'holds'); s0.title = (since.moved ? 'Its numbers moved since the compared run' : 'Its numbers barely moved since the compared run') + ` (${since.label}): ` + since.top.join(' · '); title.append(s0); }
       mid.append(title, mk('div', 'combo', [r.combo, r.group, c.players].filter(Boolean).join(' · ')), mk('div', 'one', c.logline || r.pitch));
-      const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = 'Total of five 1–5 scores';
-      const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button';
+      const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = "Claude's score for demand, gap, build in a day, hook and multiplayer (1–5 each), out of 25";
+      const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button'; btn.title = 'Marks the idea; picks and notes stay in this browser';
       btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); redrawIdeas(); });
       const right = mk('div', 'right'); right.append(tot, btn);
       const cv = num(r.confidence);
       const conf = mk('div', 'conf ' + (Number.isFinite(cv) ? confClass(cv) : ''));
-      if (Number.isFinite(cv)) { conf.append(mk('b', '', cv + '%'), mk('small', '', 'confidence')); conf.title = `Confidence ${cv}%: chance a one-day prototype is worth taking further. ${r.confidence_why || ''}`.trim(); }
+      if (Number.isFinite(cv)) { conf.append(mk('b', '', cv + '%'), mk('small', '', 'confidence')); conf.title = `Claude's confidence that a one-day prototype is worth more work. ${r.confidence_why || ''}`.trim(); }
       let opts = [];
       try { opts = JSON.parse(r.options_json || '[]'); } catch {}
       const ways = PROTOS[r.id] || {};
@@ -309,7 +309,7 @@
             if (safeUrl(pr.link)) line.append(link(pr.link, 'Public link ↗'));
             else {
               const pb = mk('button', 'btn xs', 'Get public link'); pb.type = 'button';
-              pb.title = 'Copies a prompt for a round that connects your Multiplayer Agent account, checks the analytics, publishes it and records the link (uses the feedback box, if any)';
+              pb.title = 'Copies a prompt that publishes it, with analytics checked, and records the link (uses the feedback box, if any)';
               pb.addEventListener('click', () => copy(PROMPTS.publish(r, store.get(fbKey, '').trim(), o, n, pr), pb));
               line.append(pb);
             }
@@ -334,7 +334,7 @@
           const oc = num(o.confidence);
           const pct = mk('div', 'oconf ' + (Number.isFinite(oc) ? confClass(oc) : ''), Number.isFinite(oc) ? oc + '%' : '');
           if (Number.isFinite(oc)) pct.title = `Confidence that this way is worth taking further: ${oc}%`;
-          const go = mk('button', 'btn pgo', pr ? 'Next round' : 'Prototype'); go.type = 'button';
+          const go = mk('button', 'btn pgo', pr ? 'Next round' : 'Prototype'); go.type = 'button'; go.title = pr ? 'Copies a prompt that sends your notes to the same game' : 'Copies a prompt that builds this way as a game on your computer';
           go.addEventListener('click', () => copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go));
           row.append(txt, pct, go);
           wl.append(row);
