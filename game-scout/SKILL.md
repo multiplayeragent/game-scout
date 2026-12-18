@@ -78,20 +78,21 @@ The page's "Copy write-up prompt" button asks for a written sub-report. When one
 - Save it as `reports/<run id>-<slug>.md`, starting with `# <value>: <one-line finding>` and then the line `focus: <kind>:<value>` (the prompt gives both). Rebuild the dashboard: the page links every write-up whose focus matches the open sub-report.
 - If the user wants an idea from it on the shortlist, add it through Workflow 2.
 
-## Workflow 5: "Has this game been made?"
+## Workflow 5: "Has this game been made? Make it"
 
-The page's search box copies a prompt that starts "Use the game-scout skill to check whether this game has been made"; each question's dropdown copies one for a follow-up ("…answer a follow-up on the "Has this game been made?" question <id>").
+The page's box copies a prompt that starts "Use the game-scout skill to check whether this game has been made, and whether the market wants it" (Copy search prompt) or "…to make my own game idea (Make it)…", either one sometimes with reference videos. Each question's dropdown copies one for a follow-up ("…answer a follow-up on the "Has this game been made?" question <id>").
 
-1. Save the question and search this run's data: `node "$S/ask.mjs" "<the game>"` (a follow-up: `node "$S/ask.mjs" "<follow-up>" --parent <id>`). It prints the question's id, its turn number (0 for a new question) and the matches from the workspace's data. For a follow-up it also prints the thread so far: read it first.
-2. Search the web (Steam, Roblox, itch.io, CrazyGames, Poki, the mobile stores, YouTube, Reddit) for whether the game, or something close, exists. Use the local matches as leads.
-3. Write a JSON file in the scratch space: `{ "verdict": "made" | "similar" | "not found", "crowded": "open" | "crowded" | "saturated", "summary": "2–4 plain sentences: does it exist, who made it, how it did, how crowded the idea is", "games": [{ "name", "platform", "url": "https://…", "note": "how close it is and how it did" }] }`, up to 8 games, closest first, each with a real link you found.
-4. Save it: `node "$S/ask.mjs" --answer <id> <turn> <file>`, then rebuild the dashboard. Answer the user in chat too, in a few lines. Add `"title"`: a 2–4 word working title for the idea.
+1. Save the question and search this run's data: `node "$S/ask.mjs" "<the game>" [--video <link or file>]…` (a follow-up: `node "$S/ask.mjs" "<follow-up>" --parent <id>`). It prints the question's id, its turn number (0 for a new question) and the matches from the workspace's data. For a follow-up it also prints the thread so far: read it first.
+2. **Reference videos:** you can't play video, so turn each into stills and a transcript: `node "$S/watch.mjs" "<link or file>" <scratch>/video-N`. It needs yt-dlp (for links) and ffmpeg on PATH; with no subtitles it transcribes the audio with ffmpeg's whisper filter, downloading a 150 MB model once to `~/.cache/game-scout/` (an ffmpeg build without whisper gives frames only). Read `video-N/WATCH.md` and look at the frames with your image reading: all of them for a short video, every second or third for a long one.
+3. Search the web (Steam, Roblox, itch.io, CrazyGames, Poki, the mobile stores, YouTube, Reddit) for whether the game, or something close, exists, using the local matches as leads. Then judge the market for that kind of game: how the closest games did (players, reviews, sales, visits), whether the kind grows or fades, how many new ones come out, and what gap is open for a small team.
+4. Write a JSON file in the scratch space: `{ "title": "2–4 word working title", "verdict": "made" | "similar" | "not found", "crowded": "open" | "crowded" | "saturated", "summary": "2–4 plain sentences: does it exist, who made it, how it did, how crowded the idea is", "market": "strong" | "maybe" | "weak", "market_why": "2–4 sentences with numbers: demand, trend, gap", "games": [{ "name", "platform", "url": "https://…", "note": "how close it is and how it did" }] }`, up to 8 games, closest first, each with a real link you found.
+5. Save it: `node "$S/ask.mjs" --answer <id> <turn> <file>`, then rebuild the dashboard. Answer the user in chat too, in a few lines.
 
-**Prototyping a question's idea.** After its search, each question has a Prototype it button; the box's Just make it button skips the search.
-- "…prototype my own game idea, without searching first": save it with `node "$S/ask.mjs" "<the game>" --no-search` (it prints the id), then build it as in Workflow 2's "Prototype a way to build it", with the question as the concept, and record it as `node "$S/ideas/proto.mjs" ask-<id> 1 --dir <folder> --status building`.
-- "…prototype my "Has this game been made?" idea <id>": the same, using the question, its answer and follow-ups from `data/asks.json` as the concept.
+**Make it, and prototyping a question's idea.**
+- "…make my own game idea (Make it)": steps 1–5, then build it as in Workflow 2's "Prototype a way to build it", with the question, its answer and the videos as the concept, and record it as `node "$S/ideas/proto.mjs" ask-<id> 1 --dir <folder> --status building`. From videos take the core loop, controls, camera, pacing and feel; build an original game with its own name, characters and art, never the video's game, names, characters, art or music. Keep video files out of git.
+- "…prototype my "Has this game been made?" idea <id>": the same build, using the question, its answer and follow-ups from `data/asks.json` as the concept.
 - "…next round of the prototype for my "Has this game been made?" idea <id>": as Workflow 2's Next round, recording `ask-<id> 1 --round M`.
-- "…research games like my "Has this game been made?" idea <id>": `node "$S/ask.mjs" --research <id>`, then steps 2–4 with turn 0.
+- "…research games like my "Has this game been made?" idea <id>" (an older idea saved with `--no-search`): `node "$S/ask.mjs" --research <id>`, then steps 2–5 with turn 0.
 
 ## The top 10, by the numbers
 

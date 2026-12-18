@@ -163,6 +163,8 @@
   .ask .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 6px; }
   .ask .fu { display: flex; gap: 8px; margin-top: 10px; }
   .vchip { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .askvids { margin: -6px 0 12px; } .askvids input { width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); font: inherit; font-size: 13px; background: var(--panel); color: var(--fg); }
+  .vchip.mkt-weak { background: #fde2e1; color: #a12a22; } .vchip.mkt-maybe { background: #fff0c9; color: #8a5a00; } .vchip.mkt-strong { background: #dcf3e2; color: #1d6b34; }
   .vchip.made, .vchip.saturated { background: #fde2e1; color: #a12a22; }
   .vchip.similar, .vchip.crowded { background: #fff0c9; color: #8a5a00; }
   .vchip.notfound, .vchip.open { background: #dcf3e2; color: #1d6b34; }
@@ -259,12 +261,13 @@
   </details></section>
 
   <section id="ask"><details class="sec" open>
-    <summary><h2>Has this game been made?</h2><span class="peek" id="askpeek"></span></summary>
+    <summary><h2>Has this game been made? Make it</h2><span class="peek" id="askpeek"></span></summary>
     <form id="askform" class="askform">
       <input id="askq" type="text" maxlength="2000" placeholder="A game or an idea, e.g. &quot;co-op lighthouse keeper where storms knock out the light&quot;" autocomplete="off">
-      <button class="btn" type="submit">Copy search prompt</button>
-      <button type="button" class="btn" id="askmake" title="Copies a prompt that skips the search and builds it as a game on your computer">Just make it</button>
+      <button class="btn" type="submit" title="Copies a prompt that checks whether it has been made and whether the market wants it">Copy search prompt</button>
+      <button type="button" class="btn" id="askmake" title="Copies a prompt that does the same research and builds it as a game on your computer">Make it</button>
     </form>
+    <div class="askvids"><input id="askvid" type="text" placeholder="Video links or video file paths (optional): YouTube, Shorts, TikTok… separate several with spaces" autocomplete="off"></div>
     <div id="asks" data-draw="asks"></div>
   </details></section>
 

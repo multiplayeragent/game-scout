@@ -403,9 +403,10 @@
   const VERD = { made: 'already made', similar: 'similar games exist', 'not found': 'nothing close found' };
   PROMPTS.ask = (q, parent) => parent
     ? `Use the game-scout skill to answer a follow-up on the "Has this game been made?" question ${parent.id} ("${parent.q}").${dirNote}\n\nFollow-up: ${q}`
-    : `Use the game-scout skill to check whether this game has been made.${dirNote}\n\nThe game: ${q}`;
+    : `Use the game-scout skill to check whether this game has been made, and whether the market wants it.${dirNote}\n\nThe game: ${q}${vidNote()}`;
+  const vidNote = () => { const v = (document.getElementById('askvid')?.value || '').trim(); return v ? `\n\nReference videos (watch them first): ${v}` : ''; };
   // prototyping a question's idea: "Just make it" (no search), Prototype after the search, Next round, Research later
-  PROMPTS.askMake = (q) => `Use the game-scout skill to prototype my own game idea, without searching first (Just make it).${dirNote}\n\nThe game: ${q}`;
+  PROMPTS.askMake = (q) => `Use the game-scout skill to make my own game idea (Make it): check whether it has been made and whether the market wants it, then prototype it.${dirNote}\n\nThe game: ${q}${vidNote()}`;
   PROMPTS.askProto = (a, notes, pr) => pr
     ? `Use the game-scout skill to do the next round of the prototype for my "Has this game been made?" idea ${a.id} ("${a.q}").${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
     : `Use the game-scout skill to prototype my "Has this game been made?" idea ${a.id}.${dirNote}\n\nThe game: ${a.q}${notes ? `\n\nMy notes:\n${notes}` : ''}`;
@@ -422,6 +423,7 @@
     const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const turn = (t, i) => {
       const d = mk('div', 'turn'); if (i) d.append(mk('div', 'qq', t.q));
+      if (!i && t.videos?.length) d.append(mk('div', 'lbl', 'Videos: ' + t.videos.join(' · ')));
       const an = t.answer || {};
       if (an.status === 'none') d.append(mk('div', 'muted', 'Not researched: made without the search.'));
       else if (an.status !== 'done') d.append(mk('span', 'vchip pending', "waiting for Claude's web search"));
@@ -429,7 +431,9 @@
         const tags = mk('div');
         if (an.verdict) tags.append(mk('span', 'vchip ' + an.verdict.replace(' ', ''), VERD[an.verdict] || an.verdict), ' ');
         if (an.crowded) tags.append(mk('span', 'vchip ' + an.crowded, an.crowded));
+        if (an.market) tags.append(' ', mk('span', 'vchip mkt-' + an.market, 'market: ' + an.market));
         d.append(tags, mk('div', 'sumt', an.summary));
+        if (an.market_why) { const mw = mk('div', 'sumt'); mw.append(mk('b', '', 'Market: '), an.market_why); d.append(mw); }
         if (an.games?.length) { d.append(mk('div', 'lbl', 'From the web')); const ul = mk('ul'); for (const g of an.games) { const li = mk('li'); li.append(hoverLink({ ...g, blurb: g.note }), mk('span', 'muted', ` · ${g.platform}${g.note ? ' — ' + g.note : ''}`)); ul.append(li); } d.append(ul); }
       }
       if (t.local?.length) { d.append(mk('div', 'lbl', "In this run's data")); const ul = mk('ul'); for (const g of t.local) { const li = mk('li'); li.append(hoverLink(g), mk('span', 'muted', ` · ${g.platform} · ${(g.detail || []).join(' · ')}`)); ul.append(li); } d.append(ul); }
