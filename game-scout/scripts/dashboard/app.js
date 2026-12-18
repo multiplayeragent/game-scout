@@ -323,8 +323,8 @@
               line.append(vb);
             }
             txt.append(line, mk('div', 'pdir muted', [pr.note, `round ${pr.round || 1}`, pr.dir].filter(Boolean).join(' · ')));
-            if (cur === 'advance') {
-              // what to change next: typed or said; Next round (or Get public link) sends it
+            if (cur !== 'kill') {
+              // what to change next: typed or said; Next round (or Get public link) sends it; shown for every prototype not killed
               const fb = mk('div', 'fbbox');
               const fta = mk('textarea'); fta.rows = 3; fta.value = store.get(fbKey, '');
               fta.placeholder = 'What should change in the next round? Type it or press Talk, then press Next round.';
@@ -337,7 +337,11 @@
           const pct = mk('div', 'oconf ' + (Number.isFinite(oc) ? confClass(oc) : ''), Number.isFinite(oc) ? oc + '%' : '');
           if (Number.isFinite(oc)) pct.title = `Confidence that this way is worth taking further: ${oc}%`;
           const go = mk('button', 'btn pgo', pr ? 'Next round' : 'Prototype'); go.type = 'button'; go.title = pr ? 'Copies a prompt that sends your notes to the same game' : 'Copies a prompt that builds this way as a game on your computer';
-          go.addEventListener('click', () => copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go));
+          go.addEventListener('click', () => {
+            // a next round with nothing to change only replays the old brief: ask for the changes first
+            if (pr && store.get(`verdict:${r.id}:${n}`, '') !== 'kill' && !store.get(fbKey, '').trim()) { go.textContent = 'Type what to change first'; setTimeout(() => { go.textContent = 'Next round'; }, 2500); row.querySelector('textarea')?.focus(); return; }
+            copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go);
+          });
           row.append(txt, pct, go);
           wl.append(row);
         });
@@ -462,11 +466,14 @@
       if (a.answer?.status === 'none' || a.answer?.status === 'done' || pr) {
         const pg = mk('button', 'btn xs', pr ? 'Next round' : 'Prototype it'); pg.type = 'button';
         pg.title = pr ? 'Copies a prompt that sends the notes below to the same game' : 'Copies a prompt that builds it as a game on your computer';
-        pg.addEventListener('click', () => copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg)); acts.append(pg);
+        pg.addEventListener('click', () => {
+          if (pr && !store.get(fbKey, '').trim()) { pg.textContent = 'Type what to change first'; setTimeout(() => { pg.textContent = 'Next round'; }, 2500); body.querySelector('textarea')?.focus(); return; }
+          copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg);
+        }); acts.append(pg);
       }
       if (acts.childNodes.length) {
         body.append(acts);
-        if (pr) { const fta = mk('textarea'); fta.rows = 2; fta.placeholder = 'What should change in the next round?'; fta.value = store.get(fbKey, ''); fta.addEventListener('input', () => store.set(fbKey, fta.value)); fta.style.width = '100%'; body.append(fta); }
+        if (pr) { const fta = mk('textarea'); fta.rows = 2; fta.placeholder = 'What should change in the next round? Type it or press Talk, then press Next round.'; fta.value = store.get(fbKey, ''); fta.addEventListener('input', () => store.set(fbKey, fta.value)); fta.style.width = '100%'; const fbar = mk('div', 'fbbar'); fbar.append(micButton(fta, (v) => store.set(fbKey, v))); body.append(fta, fbar); }
       }
       fu.append(fi, go); body.append(fu);
       det.append(sm, body); return det;
