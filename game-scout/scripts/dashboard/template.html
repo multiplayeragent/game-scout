@@ -137,6 +137,8 @@
   .wnew { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
   .wsite .wh { font-weight: 600; margin-bottom: 4px; } .wsite ol { margin: 0; padding-left: 1.3em; font-size: 13px; } .wsite li { margin: 3px 0; }
   .up { color: var(--ok); } .down { color: var(--bad); }
+  .mtiles { margin: 0 0 10px; } .mtiles .tile .v { font-size: 1.6rem; } .mrank { white-space: nowrap; }
+  .mlead div { font-size: 12px; margin: 1px 0; } .mlead b { font-weight: 600; color: var(--muted); }
   #method { font-size: 13px; color: var(--muted); } #method li { margin: 4px 0; }
   /* runs, sub-reports, theme */
   dl.key { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0 0 12px; font-size: 13px; }
@@ -397,6 +399,185 @@
     </table></div>
   </details></section>
 
+  <section id="ios" data-need="ios_games"><details class="sec">
+    <summary><h2>App Store: game categories and every game on the US iPhone charts</h2><span class="peek">top free, paid and grossing</span></summary>
+    <p class="sub">Apple's US top 100 free, paid and grossing for all games and for each game category, with the all-games charts in 9 more countries and each game's details from Apple. The App Store shows no downloads, so ratings stand in for players. Money shows what each top-grossing game sells; point at it for the full list. Multiplayer is read from the game's description. <span data-draw="iosVs" data-source="ios_games"></span></p>
+    <div class="tiles mtiles" data-draw="iosStats" data-source="ios_games"></div>
+
+    <h3 class="h3">New games, climbers and games charting abroad</h3>
+    <div class="wnew" data-draw="iosNew" data-source="ios_games"></div>
+
+    <h3 class="h3">Game categories</h3>
+    <div class="tablewrap">
+      <table data-t="iosk">
+        <thead><tr>
+          <th class="n" data-field="rank">#</th>
+          <th data-field="category">Category</th>
+          <th class="n" data-field="games">Games</th>
+          <th class="n" data-field="size">Ratings in top free</th>
+          <th class="n" data-field="new_games">New games</th>
+          <th class="n" data-field="new_in_grossing">New in top grossing</th>
+          <th class="n" data-field="grossing_top10_age_yrs">Age of top 10 grossing</th>
+          <th class="n" data-field="multiplayer_pct">Multiplayer</th>
+          <th class="n" data-field="avg_rating">Rating</th>
+          <th class="n" data-field="climbers">Climbed 10+</th>
+          <th class="n" data-field="entered">Entered</th>
+          <th>Leaders</th>
+        </tr></thead>
+        <tbody data-draw="iosKinds"></tbody>
+      </table>
+    </div>
+
+    <h3 class="h3">Every game on the charts</h3>
+    <div class="controls">
+      <input type="search" class="q" data-t="iosg" placeholder="Search name, developer or category" aria-label="Search name, developer or category">
+      <select class="flt" data-draw="opts" data-t="iosg" data-source="ios_games" data-field="category" data-all="Any category" aria-label="Category"></select>
+      <select id="ioschart" aria-label="Chart">
+        <option value="">Any chart</option>
+        <option value="top_grossing">Top grossing, all games</option>
+        <option value="top_free">Top free, all games</option>
+        <option value="top_paid">Top paid, all games</option>
+      </select>
+      <select id="iosmoves" aria-label="Movement">
+        <option value="">Any movement</option>
+        <option value="up">Climbed 10+ places</option>
+        <option value="down">Fell 10+ places</option>
+        <option value="entered">Entered the charts</option>
+      </select>
+      <select class="flt" data-t="iosg" data-field="released" data-op="within" aria-label="Released">
+        <option value="">Any release date</option>
+        <option value="30">Last month</option>
+        <option value="90">Last 3 months</option>
+        <option value="180">Last 6 months</option>
+        <option value="-1095">Over 3 years old</option>
+      </select>
+      <select class="flt" data-t="iosg" data-field="multiplayer" aria-label="Multiplayer">
+        <option value="">Any mode</option>
+        <option value="yes">Multiplayer</option>
+        <option value="no">Single-player</option>
+      </select>
+      <select id="iossort" aria-label="Sort">
+        <option value="">Highest on the charts</option>
+        <option value="move">Biggest climb</option>
+        <option value="released">Newest</option>
+        <option value="per_day">Most ratings a day since launch</option>
+        <option value="ratings">Most ratings</option>
+        <option value="rating">Best rated</option>
+        <option value="countries">Charting in most countries</option>
+      </select>
+      <span class="muted" data-draw="iosCount"></span>
+    </div>
+    <div class="tablewrap">
+      <table data-t="iosg">
+        <thead><tr>
+          <th data-field="name">Game</th>
+          <th data-field="category">Category</th>
+          <th class="n" data-field="rank">Chart</th>
+          <th class="n" data-field="top_grossing">All games</th>
+          <th class="n" data-field="rating">Rating</th>
+          <th class="n" data-field="ratings">Ratings</th>
+          <th class="n" data-field="per_day">A day</th>
+          <th data-field="released">Released</th>
+          <th data-field="updated">Updated</th>
+          <th data-field="price">Money</th>
+          <th class="n" data-field="countries">Countries</th>
+          <th data-field="multiplayer">MP</th>
+        </tr></thead>
+        <tbody data-draw="iosGames"></tbody>
+      </table>
+    </div>
+  </details></section>
+
+  <section id="android" data-need="android_games"><details class="sec">
+    <summary><h2>Google Play: game categories and every game on the US Android charts</h2><span class="peek">top free, paid and grossing</span></summary>
+    <p class="sub">Google Play's US top free, paid and grossing for all games (top 200) and for each game category (top 100), with the all-games charts in 9 more countries and each game's details from its store page. Installs are the count each store page reports. Multiplayer is read from the game's description. <span data-draw="androidVs" data-source="android_games"></span></p>
+    <div class="tiles mtiles" data-draw="androidStats" data-source="android_games"></div>
+
+    <h3 class="h3">New games, climbers and games charting abroad</h3>
+    <div class="wnew" data-draw="androidNew" data-source="android_games"></div>
+
+    <h3 class="h3">Game categories</h3>
+    <div class="tablewrap">
+      <table data-t="androidk">
+        <thead><tr>
+          <th class="n" data-field="rank">#</th>
+          <th data-field="category">Category</th>
+          <th class="n" data-field="games">Games</th>
+          <th class="n" data-field="size">Installs in top free</th>
+          <th class="n" data-field="new_games">New games</th>
+          <th class="n" data-field="new_in_grossing">New in top grossing</th>
+          <th class="n" data-field="grossing_top10_age_yrs">Age of top 10 grossing</th>
+          <th class="n" data-field="multiplayer_pct">Multiplayer</th>
+          <th class="n" data-field="avg_rating">Rating</th>
+          <th class="n" data-field="climbers">Climbed 10+</th>
+          <th class="n" data-field="entered">Entered</th>
+          <th>Leaders</th>
+        </tr></thead>
+        <tbody data-draw="androidKinds"></tbody>
+      </table>
+    </div>
+
+    <h3 class="h3">Every game on the charts</h3>
+    <div class="controls">
+      <input type="search" class="q" data-t="androidg" placeholder="Search name, developer or category" aria-label="Search name, developer or category">
+      <select class="flt" data-draw="opts" data-t="androidg" data-source="android_games" data-field="category" data-all="Any category" aria-label="Category"></select>
+      <select id="androidchart" aria-label="Chart">
+        <option value="">Any chart</option>
+        <option value="top_grossing">Top grossing, all games</option>
+        <option value="top_free">Top free, all games</option>
+        <option value="top_paid">Top paid, all games</option>
+      </select>
+      <select id="androidmoves" aria-label="Movement">
+        <option value="">Any movement</option>
+        <option value="up">Climbed 10+ places</option>
+        <option value="down">Fell 10+ places</option>
+        <option value="entered">Entered the charts</option>
+      </select>
+      <select class="flt" data-t="androidg" data-field="released" data-op="within" aria-label="Released">
+        <option value="">Any release date</option>
+        <option value="30">Last month</option>
+        <option value="90">Last 3 months</option>
+        <option value="180">Last 6 months</option>
+        <option value="-1095">Over 3 years old</option>
+      </select>
+      <select class="flt" data-t="androidg" data-field="multiplayer" aria-label="Multiplayer">
+        <option value="">Any mode</option>
+        <option value="yes">Multiplayer</option>
+        <option value="no">Single-player</option>
+      </select>
+      <select id="androidsort" aria-label="Sort">
+        <option value="">Highest on the charts</option>
+        <option value="move">Biggest climb</option>
+        <option value="released">Newest</option>
+        <option value="per_day">Most installs a day since launch</option>
+        <option value="installs">Most installs</option>
+        <option value="rating">Best rated</option>
+        <option value="countries">Charting in most countries</option>
+      </select>
+      <span class="muted" data-draw="androidCount"></span>
+    </div>
+    <div class="tablewrap">
+      <table data-t="androidg">
+        <thead><tr>
+          <th data-field="name">Game</th>
+          <th data-field="category">Category</th>
+          <th class="n" data-field="rank">Chart</th>
+          <th class="n" data-field="top_grossing">All games</th>
+          <th class="n" data-field="rating">Rating</th>
+          <th class="n" data-field="installs">Installs</th>
+          <th class="n" data-field="per_day">A day</th>
+          <th data-field="released">Released</th>
+          <th data-field="updated">Updated</th>
+          <th data-field="price">Money</th>
+          <th class="n" data-field="countries">Countries</th>
+          <th data-field="multiplayer">MP</th>
+        </tr></thead>
+        <tbody data-draw="androidGames"></tbody>
+      </table>
+    </div>
+  </details></section>
+
+
   <section id="platforms" data-need="genres"><details class="sec">
     <summary><h2>Where players are on Roblox, mobile and Steam, by kind of game</h2><span class="peek">heatmap</span></summary>
     <p class="sub">Each cell is that kind of game's share of the platform's players in the charts read: players online now on Roblox, installs on Google Play, ratings on the App Store, reviews on Steam. Under it: the share going to games under 6 months old, and on Roblox the change over 30 days. Point at a cell for its top games.</p>
@@ -455,7 +636,7 @@
       <li>Steam: every game on the store search released in the window (adult-tagged games left out). A breakout is a game past the review line shown above. Copies sold are often estimated at 30 to 60 per review; revenue here uses 30, the low end. Developer, publisher and modes come from the Steam store, playtime and concurrent players from SteamSpy.</li>
       <li>Players add tags, and popular games collect more of them, so a small tag can look better than it is. Treat a high rate on few releases as a lead, not proof. Recent games haven't had time to collect reviews.</li>
       <li>Roblox: every game on Roblox's discovery lists for 4 devices and 8 countries, with players, visits, creation date and genre from Roblox's public games API. Player history comes from <a href="https://rowatcher.com" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, CC BY 4.0. A game's creation date can be older than its launch.</li>
-      <li>Google Play and App Store: the US top free and top grossing charts in each game category. The App Store shows no downloads, so its rating count stands in for players. Mobile charts are bought with ads as much as earned.</li>
+      <li>Google Play and App Store: the US top free, paid and grossing for all games and for each game category, and the all-games top free and grossing in the UK, Canada, Australia, Germany, France, Japan, Korea, Brazil and India. The App Store shows no downloads, so its rating count stands in for players. The kinds-of-game heatmap uses only the free and grossing category charts. A climb compares a game's place on the same chart with the run about a week earlier; "entered" means it was on none of the charts that run read. "Multiplayer" on mobile means the store description mentions online play, PvP, co-op, clans or similar. Mobile charts are bought with ads as much as earned.</li>
       <li>Kinds of game are a rough grouping of each platform's own genre names, so a cell compares like with like only roughly.</li>
       <li>Each run is saved in the workspace's history folder. The page compares this run with an earlier one and shows the headline numbers of every run; a quick run reads 90 days of Steam and a full run a year, so compare runs of the same kind.</li>
     </ul>

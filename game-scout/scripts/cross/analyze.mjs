@@ -45,13 +45,13 @@ if (ap) {
   let n = 0;
   for (const a of ap.apps) {
     if (a.genre !== 'Games') continue;
-    const best = Object.entries(a.ranks).filter(([k]) => APPLE[k.split(':')[1]]).sort((x, y) => x[1] - y[1])[0];
+    const best = Object.entries(a.ranks).filter(([k]) => APPLE[k.split(':')[1]] && !k.startsWith('paid')).sort((x, y) => x[1] - y[1])[0];
     if (!best) continue;
     const cat = APPLE[best[0].split(':')[1]];
     const sub = (a.genres || []).filter((x) => x !== 'Games' && x !== 'Entertainment').join(' ');
     n++;
     rows.push({ platform: 'App Store', name: a.name, genre: cat, group: group(`${cat} ${sub}`), metric: a.ratings || 0, released: a.released?.slice(0, 10),
-      age: ageDays(a.released), mp: '', by: a.dev, url: a.url || `https://apps.apple.com/us/app/id${a.id}`, grossing: Object.keys(a.ranks).some((k) => k.startsWith('grossing')) ? 'yes' : 'no' });
+      age: ageDays(a.released), mp: a.mp == null ? '' : a.mp ? 'yes' : 'no', by: a.dev, url: a.url || `https://apps.apple.com/us/app/id${a.id}`, grossing: Object.keys(a.ranks).some((k) => k.startsWith('grossing')) ? 'yes' : 'no' });
   }
   platforms.push({ platform: 'App Store', games: n, metric: 'ratings (stand-in for players)', source: "Apple's free US chart feeds: top 100 free and top 100 grossing in each of 16 game categories; details from Apple's lookup API", at: ap.at });
 }
@@ -63,11 +63,12 @@ if (pl) {
   let n = 0;
   for (const a of pl.apps) {
     if (!a.installs) continue;
-    const best = Object.entries(a.ranks).sort((x, y) => x[1] - y[1])[0];
+    const best = Object.entries(a.ranks).filter(([k]) => !k.startsWith('paid') && !k.endsWith(':GAME')).sort((x, y) => x[1] - y[1])[0];
+    if (!best) continue;
     const cat = PLAY(best[0].split(':')[1]);
     n++;
     rows.push({ platform: 'Google Play', name: a.name, genre: a.genre || cat, group: group(`${a.genre || ''} ${cat}`), metric: a.installs, released: a.released ? new Date(a.released).toISOString().slice(0, 10) : '',
-      age: ageDays(a.released), mp: '', by: a.dev, url: a.url, grossing: Object.keys(a.ranks).some((k) => k.startsWith('grossing')) ? 'yes' : 'no' });
+      age: ageDays(a.released), mp: a.mp == null ? '' : a.mp ? 'yes' : 'no', by: a.dev, url: a.url, grossing: Object.keys(a.ranks).some((k) => k.startsWith('grossing')) ? 'yes' : 'no' });
   }
   platforms.push({ platform: 'Google Play', games: n, metric: 'installs', source: 'Google Play US: top free and top grossing in each of 17 game categories; installs and release dates from each store page', at: pl.at });
 }

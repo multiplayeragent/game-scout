@@ -11,7 +11,7 @@ Watch the video: [The New Rules of Indie Game Development](https://youtu.be/g7a0
 - **The shortlist:** 6–10 full game concepts, each with a core loop, how the multiplayer works, progression, controls, look, the 3-second hook for a short, a first build small enough for one day, risks, the numbers behind it, and screenshots of the games to look at.
 - **Steam:** which tag pairs break out most often, a map of crowded and open tags, and every breakout game with estimated revenue.
 - **Roblox:** the top 20 kinds of game by players online now, how each changed over 30 days, and every game on Roblox's discovery lists.
-- **Mobile:** the top charts per game category on the App Store and Google Play.
+- **Mobile:** the App Store and Google Play each get their own section: the US top free, paid and grossing charts for all games and every game category, the all-games charts in 9 more countries, each game's ratings or installs, release and update dates, price, in-app purchases and ads, which games climbed or entered the charts since the last run, and which categories new games still break into.
 - **Web:** CrazyGames, Y8, Playgama, PlayDrop and Poki, with the new games that are already big.
 - **Iterate from the page:** write notes on a concept, then copy a prompt to rewrite it, make 3 variants, or build a playable prototype.
 - **Games are links:** every game a concept names links to its store page, with a hover card (thumbnail, platform, numbers).

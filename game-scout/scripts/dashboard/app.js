@@ -712,6 +712,108 @@
     }
   });
 
+  // ---------- App Store and Google Play: summary numbers, standout lists, categories and every game on the charts
+  function mobileSection(s) {
+    const metric = s === 'ios' ? 'ratings' : 'installs';
+    const all = DATA[s + '_games'] || [], vs = all[0]?.vs_date || '';
+    const n = num, val = (id) => document.getElementById(s + id)?.value || '';
+    const moveTxt = (r) => (r.new_on_charts === 'yes' ? 'entered' : r.move === '' ? '' : n(r.move) > 0 ? `+${r.move}` : n(r.move) < 0 ? String(r.move) : '=');
+    dash.draw(s + 'Vs', (el) => { el.textContent = vs ? `Moves compare with the run of ${vs}.` : 'Moves show from the second run on.'; });
+    dash.draw(s + 'Stats', (el) => {
+      el.replaceChildren();
+      const rows = DATA[s + '_games'] || [];
+      const t = [['Games on the charts', rows.length], ['New games on the charts (under 6 months)', rows.filter((r) => r.is_new === 'yes').length],
+        ['New games in the all-games top grossing', rows.filter((r) => r.is_new === 'yes' && r.top_grossing !== '').length]];
+      if (vs) t.push([`Entered the charts since ${vs}`, rows.filter((r) => r.new_on_charts === 'yes').length], [`Climbed 10+ places since ${vs}`, rows.filter((r) => n(r.move) >= 10).length]);
+      for (const [k, x] of t) { const c = mk('div', 'card tile'); c.append(mk('div', 'k', k), mk('div', 'v', fmtInt(x))); el.append(c); }
+    });
+    dash.draw(s + 'New', (el) => {
+      const d = DATA[s + '_games'] || [];
+      el.replaceChildren();
+      const best = (r) => Math.min(n(r.top_grossing) || 999, n(r.top_free) || 999, n(r.top_paid) || 999) * 1000 + n(r.rank);
+      const lists = [
+        ['New games highest on the charts', d.filter((r) => r.is_new === 'yes').sort((a, b) => best(a) - best(b)), (r) => `${r.chart} #${r.rank} · ${r.released}`],
+        [vs ? `Biggest climbs since ${vs}` : '', d.filter((r) => n(r.move) > 0).sort((a, b) => n(b.move) - n(a.move)), (r) => `+${r.move} to #${r.rank} on ${r.chart}`],
+        [vs ? `Entered the charts since ${vs}` : '', d.filter((r) => r.new_on_charts === 'yes').sort((a, b) => best(a) - best(b)), (r) => `${r.chart} #${r.rank}`],
+        ['Charting in the most other countries', d.filter((r) => n(r.countries) > 0).sort((a, b) => n(b.countries) - n(a.countries) || best(a) - best(b)), (r) => `${r.countries} of 9 · ${r.countries_list}`],
+      ];
+      for (const [title, rows, line] of lists) {
+        if (!title || !rows.length) continue;
+        const box = mk('div', 'card wsite'); box.append(mk('div', 'wh', title));
+        const ol = mk('ol');
+        for (const r of rows.slice(0, 8)) { const li = mk('li'); li.append(link(r.url, r.name), mk('span', 'muted', ` · ${line(r)}${r.multiplayer === 'yes' ? ' · MP' : ''}`)); ol.append(li); }
+        box.append(ol); el.append(box);
+      }
+    });
+    dash.draw(s + 'Kinds', (el) => {
+      const d = DATA[s + '_kinds'] || [];
+      el.replaceChildren();
+      if (!d.length) { emptyRow(el, 12, 'No categories in this run.'); return; }
+      const max = d3.max(d, (r) => n(r.size)) || 1;
+      for (const r of sortH(s + 'k', filter(s + 'k', d))) {
+        const tr = el.insertRow();
+        const rk = tr.insertCell(); rk.className = 'n'; rk.textContent = r.rank;
+        const c = tr.insertCell(); c.append(mk('div', '', r.category), mk('div', 'muted', r.group));
+        const cell = (txt) => { const td = tr.insertCell(); td.className = 'n'; td.textContent = txt; return td; };
+        cell(r.games);
+        const sz = cell(short(n(r.size)));
+        sz.style.background = `color-mix(in srgb, ${dash.colors[0]} ${Math.round(6 + 60 * Math.sqrt(n(r.size) / max))}%, transparent)`;
+        cell(r.new_games); cell(r.new_in_grossing);
+        cell(r.grossing_top10_age_yrs !== '' ? `${r.grossing_top10_age_yrs} yrs` : '—');
+        cell(r.multiplayer_pct !== '' ? r.multiplayer_pct + '%' : '—');
+        cell(r.avg_rating !== '' ? d3.format('.1f')(n(r.avg_rating)) : '—');
+        cell(r.climbers !== '' ? r.climbers : '—'); cell(r.entered !== '' ? r.entered : '—');
+        const lead = tr.insertCell(); lead.className = 'mlead';
+        for (const [k, f] of [['Grossing', 'top_grossing_json'], ['Free', 'top_free_json'], ['New', 'top_new_json']]) {
+          let top = []; try { top = JSON.parse(r[f] || '[]'); } catch { top = []; }
+          if (!top.length) continue;
+          const row = mk('div'); row.append(mk('b', '', k + ': '));
+          top.forEach((x, i) => { if (i) row.append(mk('span', 'muted', ' · ')); row.append(link(x.url, x.name)); });
+          lead.append(row);
+        }
+      }
+    });
+    const rowsNow = () => {
+      const chart = val('chart'), moves = val('moves'), k = val('sort'), nv = (v) => (v === '' || v == null ? -Infinity : num(v));
+      const rows = filter(s + 'g', DATA[s + '_games'] || []).filter((r) => (!chart || r[chart] !== '')
+        && (!moves || (moves === 'entered' ? r.new_on_charts === 'yes' : moves === 'up' ? n(r.move) >= 10 : n(r.move) <= -10)));
+      if (!k) return chart ? rows.sort((a, b) => n(a[chart]) - n(b[chart])) : rows;
+      return rows.sort(k === 'released' ? (a, b) => String(b.released).localeCompare(String(a.released)) : (a, b) => nv(b[k]) - nv(a[k]));
+    };
+    for (const id of ['chart', 'moves']) document.getElementById(s + id)?.addEventListener('change', () => redraw(s + 'g'));
+    dash.draw(s + 'Count', (el) => { el.textContent = countText(rowsNow(), 200); });
+    dash.draw(s + 'Games', (el) => {
+      const rows = sortH(s + 'g', rowsNow());
+      el.replaceChildren();
+      if (!rows.length) { emptyRow(el, 12, 'No games match.'); return; }
+      for (const r of rows.slice(0, 200)) {
+        const tr = el.insertRow();
+        const nm = tr.insertCell(); nm.append(link(r.url, r.name), mk('div', 'muted', r.dev)); if (r.blurb) nm.title = r.blurb;
+        tr.insertCell().textContent = r.category || '—';
+        const ch = tr.insertCell(); ch.className = 'n mrank'; ch.append(mk('div', '', `#${r.rank}`)); ch.title = r.chart;
+        const mv = moveTxt(r); if (mv) ch.append(mk('div', mv === 'entered' || n(r.move) > 0 ? 'up' : n(r.move) < 0 ? 'down' : 'muted', mv));
+        const al = tr.insertCell(); al.className = 'n mrank';
+        const bits = [['grossing', r.top_grossing], ['free', r.top_free], ['paid', r.top_paid]].filter(([, x]) => x !== '');
+        if (!bits.length) al.textContent = '—'; else for (const [kk, x] of bits) al.append(mk('div', '', `#${x} ${kk}`));
+        const ra = tr.insertCell(); ra.className = 'n'; ra.textContent = r.rating !== '' ? d3.format('.1f')(n(r.rating)) : '—';
+        if (s === 'android' && r.one_star_pct !== '') ra.title = `${r.one_star_pct}% one-star`;
+        const m = tr.insertCell(); m.className = 'n'; m.textContent = r[metric] !== '' ? short(n(r[metric])) : '—';
+        const pd = tr.insertCell(); pd.className = 'n'; pd.textContent = r.per_day !== '' ? short(n(r.per_day)) : '—';
+        const rel = tr.insertCell(); rel.className = 'mrank'; rel.textContent = r.released || '—'; if (r.is_new === 'yes') rel.append(mk('div', 'muted', 'new'));
+        const up = tr.insertCell(); up.className = 'mrank'; up.textContent = r.updated || '—'; if (r.days_since_update !== '') up.append(mk('div', 'muted', `${r.days_since_update} days ago`));
+        const mo = tr.insertCell();
+        mo.append(mk('div', '', [n(r.price) > 0 ? `$${r.price}` : 'Free', r.iap === 'yes' ? 'in-app' : '', r.ads === 'yes' ? 'ads' : ''].filter(Boolean).join(' · ')));
+        if (r.iap_detail) { mo.title = r.iap_detail; mo.append(mk('div', 'muted', s === 'ios' ? r.iap_detail.split(' · ').slice(0, 2).join(' · ') : r.iap_detail.replace(/ per item$/, ''))); }
+        const co = tr.insertCell(); co.className = 'n'; co.textContent = n(r.countries) > 0 ? r.countries : '—'; if (r.countries_list) co.title = r.countries_list;
+        tr.insertCell().textContent = r.multiplayer || '—';
+      }
+    });
+    Object.assign(DRAWS, { [s + 'g']: [s + 'Games', s + 'Count'], [s + 'k']: [s + 'Kinds'] });
+    SORTSEL[s + 'sort'] = s + 'g';
+  }
+  mobileSection('ios');
+  mobileSection('android');
+
   // ---------- new and already big
   const riRows = () => filter('rising', DATA.rising || []);
   dash.draw('rcount', (el) => { el.textContent = countText(riRows(), 1e9); });

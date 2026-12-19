@@ -24,7 +24,7 @@ const Q = mode === 'quick';
 const CHAINS = {
   steam: [['steam/collect.mjs', [Q ? '90' : '365']], ['steam/enrich.mjs', Q ? ['200', '300'] : ['500']], ['steam/analyze.mjs', [Q ? '200' : '500']]],
   roblox: [['roblox/collect.mjs', []], ['roblox/history.mjs', [Q ? '150' : '400']]],
-  mobile: [['mobile/apple.mjs', []], ['mobile/play.mjs', [Q ? '50' : '100']]],
+  mobile: [['mobile/apple.mjs', []], ['mobile/play.mjs', [Q ? '50' : '100']], ['mobile/build.mjs', []]],
   web: [['portals/collect.mjs', []], ['portals/y8.mjs', Q ? ['quick'] : []], ['portals/playgama.mjs', []], ['portals/playdrop.mjs', Q ? ['quick'] : []]],
 };
 if (!existsSync(join(here, 'node_modules', 'd3'))) {
