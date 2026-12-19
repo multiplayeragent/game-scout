@@ -105,7 +105,17 @@
     }
     const old = btn.textContent; btn.textContent = ok ? 'Copied: paste it into Claude' : 'Copy failed: select the text below'; setTimeout(() => { btn.textContent = old; }, 2500);
     if (!ok) { const pre = btn.closest('.idea')?.querySelector('pre.prompt'); if (pre) { pre.hidden = false; pre.textContent = text; } }
+    return ok;
   }
+  // a short message at the bottom of the screen
+  function toast(text) {
+    let t = document.getElementById('gstoast');
+    if (!t) { t = mk('div', 'gstoast'); t.id = 'gstoast'; t.setAttribute('role', 'status'); document.body.append(t); }
+    t.textContent = text; t.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 4000);
+  }
+  // the notes in a prototype's box went out with a copied prompt: empty the box and say so
+  const sentIn = (key, what, redraw) => { store.set(key, ''); toast(`Sent in: ${what}. Paste the prompt into Claude.`); redraw(); };
   const conceptText = (r, c) => JSON.stringify({ id: r.id, version: Number(r.version) || 1, idea: r.idea, combo: r.combo, group: r.group, pitch: r.pitch, concept: c }, null, 2);
   const dirNote = META.dir ? ` The Game Scout workspace is the folder named "${META.dir}".` : '';
   const PROMPTS = {
@@ -345,7 +355,7 @@
             else {
               const pb = mk('button', 'btn xs', 'Get public link'); pb.type = 'button';
               pb.title = 'Copies a prompt that publishes it, with analytics checked, and records the link (uses the feedback box, if any)';
-              pb.addEventListener('click', () => copy(PROMPTS.publish(r, store.get(fbKey, '').trim(), o, n, pr), pb));
+              pb.addEventListener('click', async () => { if (await copy(PROMPTS.publish(r, store.get(fbKey, '').trim(), o, n, pr), pb)) sentIn(fbKey, `public link for ${o.name}`, redrawIdeas); });
               line.append(pb);
             }
             const vk = `verdict:${r.id}:${n}`, cur = store.get(vk, '');
@@ -373,7 +383,7 @@
           go.addEventListener('click', () => {
             // a next round with nothing to change only replays the old brief: ask for the changes first
             if (pr && store.get(`verdict:${r.id}:${n}`, '') !== 'kill' && !store.get(fbKey, '').trim()) { go.textContent = 'Type what to change first'; setTimeout(() => { go.textContent = 'Next round'; }, 2500); row.querySelector('textarea')?.focus(); return; }
-            copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go);
+            copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go).then((ok) => { if (ok && pr) sentIn(fbKey, `next round of ${o.name}`, redrawIdeas); });
           });
           // Add to tonight's builds: copies a prompt that queues this same round for the nightly run (night.mjs)
           if (pr) {
@@ -381,7 +391,7 @@
             nb.addEventListener('click', () => {
               const notes = store.get(fbKey, '').trim();
               if (store.get(`verdict:${r.id}:${n}`, '') !== 'kill' && !notes) { nb.textContent = 'Type what to change first'; setTimeout(() => { nb.textContent = "Add to tonight's builds"; }, 2500); row.querySelector('textarea')?.focus(); return; }
-              copy(PROMPTS.night(o.name, PROMPTS.way(r, c, notes, o, n, pr)), nb);
+              copy(PROMPTS.night(o.name, PROMPTS.way(r, c, notes, o, n, pr)), nb).then((ok) => { if (ok) sentIn(fbKey, `${o.name} for tonight's builds`, redrawIdeas); });
             });
             const col = mk('div', 'pcol'); col.append(go, nb); row.append(txt, pct, col);
           } else row.append(txt, pct, go);
@@ -518,14 +528,14 @@
         pg.title = pr ? 'Copies a prompt that sends the notes below to the same game' : 'Copies a prompt that builds it as a game on your computer';
         pg.addEventListener('click', () => {
           if (pr && !store.get(fbKey, '').trim()) { pg.textContent = 'Type what to change first'; setTimeout(() => { pg.textContent = 'Next round'; }, 2500); body.querySelector('textarea')?.focus(); return; }
-          copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg);
+          copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg).then((ok) => { if (ok && pr) sentIn(fbKey, 'the next round', () => dash.draw('asks')); });
         }); acts.append(pg);
         if (pr) {
           const nb = mk('button', 'btn xs', "Add to tonight's builds"); nb.type = 'button'; nb.title = 'Copies a prompt that queues this next round to be built tonight';
           nb.addEventListener('click', () => {
             const notes = store.get(fbKey, '').trim();
             if (!notes) { nb.textContent = 'Type what to change first'; setTimeout(() => { nb.textContent = "Add to tonight's builds"; }, 2500); body.querySelector('textarea')?.focus(); return; }
-            copy(PROMPTS.night(a.answer?.title || 'ask-' + a.id, PROMPTS.askProto(a, notes, pr)), nb);
+            copy(PROMPTS.night(a.answer?.title || 'ask-' + a.id, PROMPTS.askProto(a, notes, pr)), nb).then((ok) => { if (ok) sentIn(fbKey, "tonight's builds", () => dash.draw('asks')); });
           }); acts.append(nb);
         }
       }
