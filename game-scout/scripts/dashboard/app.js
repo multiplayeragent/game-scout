@@ -250,9 +250,29 @@
       let tr = null; try { tr = JSON.parse(d[0].trends_json || 'null'); } catch {}
       if (tr?.summary) {
         const tb = mk('details', 'strmtrend'); tb.append(mk('summary', '', `What streamers play now${tr.at ? ` (read ${tr.at.slice(0, 10)})` : ''}`));
-        const inner = mk('div'); inner.append(mk('p', 'ev', tr.summary));
-        if (tr.top?.length) { const t = mk('table', 'tops strmtop'), b0 = mk('tbody'); for (const x of tr.top) { const row = mk('tr'); row.append(mk('td', '', x.name), mk('td', 'n', x.viewers || ''), mk('td', 'trend ' + (x.trend || ''), x.trend === 'up' ? '▲ up' : x.trend === 'down' ? '▼ down' : '– flat'), mk('td', 'ev', x.note || '')); b0.append(row); } t.append(b0); inner.append(t); }
-        if (tr.sources?.length) { const s0 = mk('div', 'linkrow'); s0.append(mk('span', 'muted', 'Sources: ')); tr.sources.forEach((x) => s0.append(link(x.url, x.name || x.url))); inner.append(s0); }
+        // this week's streaming picture: the summary as one point per sentence, a table with headings, sources in columns
+        const inner = mk('div', 'strmpanel');
+        const pts = String(tr.summary).split(/(?<=[.!?])\s+(?=[A-Z"'(])/).map((x) => x.trim()).filter(Boolean);
+        const ul = mk('ul', 'strmpts'); pts.forEach((x) => ul.append(mk('li', '', x)));
+        inner.append(mk('div', 'strmh', 'The picture this week'), ul);
+        if (tr.top?.length) {
+          const t = mk('table', 'strmtop'), th = mk('thead'), hr = mk('tr'), body = mk('tbody');
+          ['Game or category', 'Numbers', 'Trend', 'Why it matters'].forEach((h) => hr.append(mk('th', '', h)));
+          th.append(hr);
+          for (const x of tr.top) {
+            const row = mk('tr'), tc = mk('td'), pill = mk('span', 'tpill ' + (x.trend || 'flat'), x.trend === 'up' ? '▲ Up' : x.trend === 'down' ? '▼ Down' : '– Flat');
+            tc.append(pill);
+            row.append(mk('td', 'nm', x.name), mk('td', 'num', x.viewers || ''), tc, mk('td', 'note', x.note || ''));
+            body.append(row);
+          }
+          t.append(th, body);
+          const wrap = mk('div', 'strmtablewrap'); wrap.append(t);
+          inner.append(mk('div', 'strmh', 'What is streamed, and where it is heading'), wrap);
+        }
+        if (tr.sources?.length) {
+          const sl = mk('ul', 'strmsrc'); tr.sources.forEach((x) => { const li = mk('li'); li.append(link(x.url, x.name || x.url)); sl.append(li); });
+          inner.append(mk('div', 'strmh', `Sources (${tr.sources.length})`), sl);
+        }
         tb.append(inner); el.append(tb);
       }
     }

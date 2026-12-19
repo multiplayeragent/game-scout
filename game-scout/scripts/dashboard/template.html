@@ -63,7 +63,21 @@
   .strmbars .fill { height: 100%; } .fill.hi { background: #7c3aed; } .fill.good { background: var(--ok, #1a7f37); } .fill.mid { background: var(--warn, #b26b00); } .fill.lo { background: var(--muted, #777); }
   .strmscore { text-align: right; min-width: 7rem; line-height: 1.1; } .strmscore b { font-size: 1.6rem; } .strmscore small { opacity: .7; } .strmscore .rt { font-size: 0.75rem; font-weight: 600; }
   .strmtrend { margin: 0 0 12px; } .strmtrend > summary { cursor: pointer; font-weight: 600; }
-  .strmtop td.trend.up { color: var(--ok, #1a7f37); } .strmtop td.trend.down { color: #c0392b; }
+  .strmpanel { margin: 10px 0 4px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  .strmh { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+  .strmh:first-child { margin-top: 0; }
+  .strmpts { margin: 0; padding-left: 20px; max-width: 95ch; display: grid; gap: 6px; line-height: 1.5; }
+  .strmtablewrap { overflow-x: auto; }
+  table.strmtop { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .strmtop th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 6px 12px; border-bottom: 2px solid var(--line); }
+  .strmtop td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.4; }
+  .strmtop tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--fg) 3%, transparent); }
+  .strmtop td.nm { font-weight: 600; width: 20%; } .strmtop td.num { width: 32%; } .strmtop td.note { color: var(--muted); }
+  .tpill { display: inline-block; white-space: nowrap; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .tpill.up { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .tpill.down { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+  .tpill.flat { color: var(--muted); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+  .strmsrc { margin: 0; padding-left: 18px; columns: 3 260px; column-gap: 28px; font-size: 13px; line-height: 1.7; }
   .pline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; } .pdir { font-size: 12px; margin-top: 2px; }
   .chip.pst { font-weight: 600; margin-left: 0; } .idea .name .chip.pst { margin-left: 8px; }
   .chip.pst.playable { color: var(--ok); border-color: var(--ok); } .chip.pst.building { color: #b07d1e; border-color: #b07d1e; } .chip.pst.blocked { color: var(--bad); border-color: var(--bad); }
