@@ -110,12 +110,12 @@
   const dirNote = META.dir ? ` The Game Scout workspace is the folder named "${META.dir}".` : '';
   const PROMPTS = {
     iterate: (r, c, notes) => `Use the game-scout skill to iterate on shortlist idea "${r.id}" (version ${r.version || 1}).${dirNote}\n\nMy notes:\n${notes || '(none: tighten it and make the hook stronger)'}\n\nRewrite the concept with these notes as a new version (same id, version + 1, the old version kept in its history), re-score it against the data, then rebuild the dashboard.\n\nCurrent concept:\n${conceptText(r, c)}`,
-    variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of shortlist idea "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
+    variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
     prototype: (r, c, notes) => `Build a playable prototype of this game concept as a single HTML file I can open in a browser. Build only "first build" for now, so I can test the hook today. It's designed to be played with friends, so make it multiplayer with Multiplayer Agent (multiplayeragent.com, the make-it-multiplayer skill). Keep it local for now: no publishing until I ask for a public link.\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
     way: (r, c, notes, o, n, pr) => pr
-      ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
-      : `Use the game-scout skill to prototype way ${n} ("${o.name}") of shortlist idea "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
-    publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of shortlist idea "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
+      ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
+      : `Use the game-scout skill to prototype way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+    publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
   };
   const PROTOS = window.GS_PROTOS || {};
   const PSTATE = { building: 'Building', playable: 'Playable', blocked: 'Blocked' };
@@ -213,11 +213,39 @@
   const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
   const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
 
-  const redrawIdeas = () => { dash.draw('ideas'); dash.draw('roblox_ideas'); };
+  const redrawIdeas = () => { dash.draw('ideas'); dash.draw('roblox_ideas'); dash.draw('streamer_ideas'); };
+  // ---- would streamers play it? (shared/streamer.mjs): a 0–100 score from 5 parts, with the reasons
+  const STRM_PARTS = [['watch', 'Fun to watch'], ['moments', 'Clip moments'], ['chat', 'Chat can play'], ['fresh', 'New every stream'], ['demand', 'Streaming demand']];
+  const strmCls = (s) => (s >= 80 ? 'hi' : s >= 65 ? 'good' : s >= 50 ? 'mid' : 'lo');
+  const strmParts = (r) => { try { return JSON.parse(r.streamer_parts || '{}'); } catch { return {}; } };
+  const streamChip = (r) => {
+    if (r.streamer === '' || r.streamer == null || !Number.isFinite(Number(r.streamer))) return null;
+    const s = Number(r.streamer), p = strmParts(r), c = mk('span', 'strm ' + strmCls(s), `Streamers ${s}`);
+    c.title = `Would streamers play it: ${s}/100, ${r.streamer_rating}. ${STRM_PARTS.map(([k, l]) => `${l} ${p[k] ?? '–'}/10`).join(' · ')}. ${r.streamer_why || ''}`;
+    return c;
+  };
+  const streamBlock = (r) => {
+    if (r.streamer === '' || r.streamer == null) return null;
+    const p = strmParts(r), bars = mk('div', 'strmbars');
+    for (const [k, l] of STRM_PARTS) { const v = Number(p[k]) || 0, row = mk('div', 'sb'), bar = mk('div', 'sbar'), fill = mk('div', 'fill ' + strmCls(v * 10)); fill.style.width = v * 10 + '%'; bar.append(fill); row.append(mk('span', 'l', l), bar, mk('b', '', v + '/10')); bars.append(row); }
+    const g0 = mk('div'); g0.append(bars, linked('p', 'ev', r.streamer_why || '', r));
+    return block(`Would streamers play it: ${r.streamer}/100, ${r.streamer_rating}`, g0);
+  };
   const drawIdeas = (srcName) => (el) => {
     const d = DATA[srcName] || [];
     el.replaceChildren();
-    if (!d.length) { el.append(mk('p', 'muted', srcName === 'roblox_ideas' ? 'No Roblox shortlist in this run.' : 'No shortlist yet. Ask Claude to write one from this data.')); return; }
+    if (!d.length) { el.append(mk('p', 'muted', srcName === 'roblox_ideas' ? 'No Roblox shortlist in this run.' : srcName === 'streamer_ideas' ? 'No streamer picks in this run. Ask Claude for games streamers would play.' : 'No shortlist yet. Ask Claude to write one from this data.')); return; }
+    const strmPage = srcName === 'streamer_ideas';
+    if (strmPage) {
+      let tr = null; try { tr = JSON.parse(d[0].trends_json || 'null'); } catch {}
+      if (tr?.summary) {
+        const tb = mk('details', 'strmtrend'); tb.append(mk('summary', '', `What streamers play now${tr.at ? ` (read ${tr.at.slice(0, 10)})` : ''}`));
+        const inner = mk('div'); inner.append(mk('p', 'ev', tr.summary));
+        if (tr.top?.length) { const t = mk('table', 'tops strmtop'), b0 = mk('tbody'); for (const x of tr.top) { const row = mk('tr'); row.append(mk('td', '', x.name), mk('td', 'n', x.viewers || ''), mk('td', 'trend ' + (x.trend || ''), x.trend === 'up' ? '▲ up' : x.trend === 'down' ? '▼ down' : '– flat'), mk('td', 'ev', x.note || '')); b0.append(row); } t.append(b0); inner.append(t); }
+        if (tr.sources?.length) { const s0 = mk('div', 'linkrow'); s0.append(mk('span', 'muted', 'Sources: ')); tr.sources.forEach((x) => s0.append(link(x.url, x.name || x.url))); inner.append(s0); }
+        tb.append(inner); el.append(tb);
+      }
+    }
     const picks = store.get('picks', {});
     for (const r of d) {
       let refs = [], c = {};
@@ -234,13 +262,16 @@
       const title = mk('div', 'name', r.idea);
       if (Number(r.version) > 1) title.append(mk('span', 'chip', 'v' + r.version));
       if (r.parent && Number(r.version) <= 1) title.append(mk('span', 'chip', 'variant of ' + r.parent));
+      const sch = !strmPage && streamChip(r); if (sch) title.append(' ', sch);
       const since = sinceCheck(r);
       if (since) { const s0 = mk('span', 'chip since ' + (since.moved ? 'moved' : 'holds'), since.moved ? 'numbers moved' : 'holds'); s0.title = (since.moved ? 'Its numbers moved since the compared run' : 'Its numbers barely moved since the compared run') + ` (${since.label}): ` + since.top.join(' · '); title.append(s0); }
       mid.append(title, mk('div', 'combo', [r.combo, r.group, c.players].filter(Boolean).join(' · ')), mk('div', 'one', c.logline || r.pitch));
       const tot = mk('div', 'total'); tot.append(mk('span', '', r.total), mk('small', '', ' /25')); tot.title = "Claude's score for demand, gap, build in a day, hook and multiplayer (1–5 each), out of 25";
       const btn = mk('button', 'btn' + (picks[r.id] ? ' on' : ''), picks[r.id] ? 'Picked' : 'Pick'); btn.type = 'button'; btn.title = 'Marks the idea; picks and notes stay in this browser';
       btn.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); const p = store.get('picks', {}); p[r.id] = !p[r.id]; store.set('picks', p); redrawIdeas(); });
-      const right = mk('div', 'right'); right.append(tot, btn);
+      const right = mk('div', 'right');
+      if (strmPage) { const big = mk('div', 'strmscore ' + strmCls(Number(r.streamer))); big.append(mk('b', '', r.streamer), mk('small', '', '/100'), mk('div', 'rt', r.streamer_rating)); big.title = 'Would streamers play it: ' + (r.streamer_why || ''); right.append(big, btn); }
+      else right.append(tot, btn);
       const cv = num(r.confidence);
       const conf = mk('div', 'conf ' + (Number.isFinite(cv) ? confClass(cv) : ''));
       if (Number.isFinite(cv)) { conf.append(mk('b', '', cv + '%'), mk('small', '', 'confidence')); conf.title = `Claude's confidence that a one-day prototype is worth more work. ${r.confidence_why || ''}`.trim(); }
@@ -269,11 +300,13 @@
       if (c.later?.length) grid.append(block('Later', list(c.later)));
       if (c.risks?.length) grid.append(block('Risks', list(c.risks)));
       body.append(grid);
-      const sc = mk('div', 'scores');
-      for (const [k, lab] of SC) { const s = mk('div', 'sc'); s.append(mk('b', '', r[k]), lab); sc.append(s); }
-      body.append(sc);
+      const sbx = streamBlock(r);
+      if (strmPage) { if (sbx) body.append(sbx); }
+      else { const sc = mk('div', 'scores'); for (const [k, lab] of SC) { const s = mk('div', 'sc'); s.append(mk('b', '', r[k]), lab); sc.append(s); } body.append(sc); }
       if (Number.isFinite(cv)) body.append(block(`Confidence ${cv}%: chance a one-day prototype is worth taking further (judgment, not data)`, linked('p', 'ev', r.confidence_why || '', r)));
-      body.append(block('Why the data likes it', linked('p', 'ev', r.evidence, r)));
+      body.append(block(strmPage ? 'Streaming numbers behind it' : 'Why the data likes it', linked('p', 'ev', r.evidence, r)));
+      if (!strmPage && sbx) body.append(sbx);
+      if (strmPage) { let sg = []; try { sg = JSON.parse(r.streamed_json || '[]'); } catch {} if (sg.length) { const ul = mk('ul'); sg.forEach((x) => { const li = mk('li'); li.append(link(x.url, x.name + ' ↗'), mk('span', 'muted', ` · ${x.platform}${x.note ? ': ' + x.note : ''}`)); ul.append(li); }); body.append(block('Streamed games it learns from', ul)); } }
       if (since) body.append(block(since.moved ? `Numbers moved since ${since.label}: worth a second look` : `Holds since ${since.label}: none of its ${since.n} numbers moved much, so the idea and its scores stay (its evidence above still quotes the numbers from when it was written)`, mk('p', 'ev', (since.moved ? 'Biggest moves: ' : 'Biggest changes: ') + since.top.join(' · ') + '.')));
       if (r.elsewhere) body.append(block(`${r.group} on the other platforms`, mk('p', 'ev', r.elsewhere)));
       if (refs.length) {
@@ -380,6 +413,7 @@
   };
   dash.draw('ideas', drawIdeas('ideas'));
   dash.draw('roblox_ideas', drawIdeas('roblox_ideas'));
+  dash.draw('streamer_ideas', drawIdeas('streamer_ideas'));
 
   // ---------- top 10 to prototype, by the numbers (cross/top10.mjs)
   const httpsImg = (u) => /^https:\/\/[^\s"'<>]+$/.test(u || '');
@@ -397,7 +431,9 @@
       const ti = mk('td'); if (httpsImg(r.img)) { const im = mk('img', src === 'top_roblox' ? 'sq' : ''); im.src = r.img; im.alt = ''; im.addEventListener('error', () => im.remove()); ti.append(im); } tr.append(ti);
       const main = mk('td');
       main.append(hoverLink({ name: r.name, url: r.url, img: r.img, platform: src === 'top_roblox' ? 'Roblox' : 'Steam', detail: String(r.facts || '').split(' · ') }), ' ', mk('span', 'vchip ' + r.verdict, r.verdict));
+      const tch = streamChip(r); if (tch) main.append(' ', tch);
       main.append(mk('div', 'why', r.why));
+      if (r.streamer_why) main.append(mk('div', 'why', 'Streamers: ' + r.streamer_why));
       if (r.similar_examples) main.append(mk('div', 'why', (src === 'top_roblox' ? 'Closest: ' : 'Similar breakouts: ') + r.similar_examples));
       main.append(mk('div', 'parts', `demand ${r.demand} · momentum ${r.momentum} · room ${r.room} · odds ${r.odds}`));
       tr.append(main, mk('td', 'scr', r.score));
@@ -447,8 +483,11 @@
         if (an.verdict) tags.append(mk('span', 'vchip ' + an.verdict.replace(' ', ''), VERD[an.verdict] || an.verdict), ' ');
         if (an.crowded) tags.append(mk('span', 'vchip ' + an.crowded, an.crowded));
         if (an.market) tags.append(' ', mk('span', 'vchip mkt-' + an.market, 'market: ' + an.market));
+        const asr = an.streamer?.parts ? (() => { const p = an.streamer.parts, sc = Object.values(p).reduce((a, b) => a + (Number(b) || 0), 0) * 2; return { streamer: sc, streamer_rating: sc >= 80 ? 'Streamer magnet' : sc >= 65 ? 'Good for streams' : sc >= 50 ? 'Some streamers' : 'Not a streaming game', streamer_parts: JSON.stringify(p), streamer_why: an.streamer.why || '' }; })() : null;
+        const ach = asr && streamChip(asr); if (ach) tags.append(' ', ach);
         d.append(tags, mk('div', 'sumt', an.summary));
         if (an.market_why) { const mw = mk('div', 'sumt'); mw.append(mk('b', '', 'Market: '), an.market_why); d.append(mw); }
+        if (asr) { const sw = mk('div', 'sumt'); sw.append(mk('b', '', `Streamers ${asr.streamer}/100 (${asr.streamer_rating}): `), asr.streamer_why); d.append(sw); }
         if (an.games?.length) { d.append(mk('div', 'lbl', 'From the web')); const ul = mk('ul'); for (const g of an.games) { const li = mk('li'); li.append(hoverLink({ ...g, blurb: g.note }), mk('span', 'muted', ` · ${g.platform}${g.note ? ' — ' + g.note : ''}`)); ul.append(li); } d.append(ul); }
       }
       if (t.local?.length) { d.append(mk('div', 'lbl', "In this run's data")); const ul = mk('ul'); for (const g of t.local) { const li = mk('li'); li.append(hoverLink(g), mk('span', 'muted', ` · ${g.platform} · ${(g.detail || []).join(' · ')}`)); ul.append(li); } d.append(ul); }

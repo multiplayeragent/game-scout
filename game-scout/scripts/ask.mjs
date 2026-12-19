@@ -8,13 +8,14 @@
 //       the Roblox lists, the web portals) and prints the matches as JSON, with the question's id and turn number.
 //   node <skill>/scripts/ask.mjs --answer <id> <turn> <answer.json>
 //       Saves Claude's web-search answer for that turn: { "title": "2–4 word working title", "verdict": "made" | "similar" | "not found",
-//       "crowded": "open" | "crowded" | "saturated", "summary": "…", "market": "strong" | "maybe" | "weak", "market_why": "…", "games": [{ "name", "platform", "url", "note" }] }
+//       "crowded": "open" | "crowded" | "saturated", "summary": "…", "market": "strong" | "maybe" | "weak", "market_why": "…", "streamer": { "parts": { "watch", "moments", "chat", "fresh", "demand" }, "why" }, "games": [{ "name", "platform", "url", "note" }] }
 //   node <skill>/scripts/ask.mjs --research <id>
 //       Searches this workspace's data for a question saved with --no-search and marks it waiting for the web search.
 //   node <skill>/scripts/ask.mjs --remove <id>
 // Then rebuild the dashboard (dashboard/build.mjs) so the page shows it.
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { cleanStreamer } from './shared/streamer.mjs';
 
 const FILE = 'data/asks.json';
 const load = () => (existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : []);
@@ -96,7 +97,7 @@ else if (args[0] === '--answer') {
   const j = JSON.parse(readFileSync(file, 'utf8'));
   const games = (Array.isArray(j.games) ? j.games : []).filter((g) => /^https:\/\//.test(g.url || '')).slice(0, 8)
     .map((g) => ({ name: String(g.name || '').slice(0, 120), platform: String(g.platform || '').slice(0, 40), url: g.url, note: String(g.note || '').slice(0, 300) }));
-  t.answer = { status: 'done', title: String(j.title || '').slice(0, 60), verdict: String(j.verdict || ''), crowded: String(j.crowded || ''), summary: String(j.summary || '').slice(0, 1500), market: ['strong', 'maybe', 'weak'].includes(j.market) ? j.market : '', market_why: String(j.market_why || '').slice(0, 1500), games, at };
+  t.answer = { status: 'done', title: String(j.title || '').slice(0, 60), verdict: String(j.verdict || ''), crowded: String(j.crowded || ''), summary: String(j.summary || '').slice(0, 1500), market: ['strong', 'maybe', 'weak'].includes(j.market) ? j.market : '', market_why: String(j.market_why || '').slice(0, 1500), streamer: cleanStreamer(j.streamer) ? { parts: cleanStreamer(j.streamer).parts, why: cleanStreamer(j.streamer).why } : undefined, games, at };
   save(asks); console.log('saved answer for', id, 'turn', turn);
 } else {
   const videos = []; for (let v; (v = flag('--video')); ) videos.push(v);

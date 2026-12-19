@@ -6,11 +6,15 @@
 //          concept: { logline, players, session, core_loop[], multiplayer, progression, controls, art,
 //                     shorts_hook, first_build[], later[], risks[] },
 //          refs: ["Steam game name" | { name, url }], demand, gap, buildable, hook, mp_twist,
-//          confidence (0–100), confidence_why, options: [{ name, how, why, confidence }], history[] } ] }
+//          confidence (0–100), confidence_why, options: [{ name, how, why, confidence }], history[],
+//          streamer: { parts: { watch, moments, chat, fresh, demand }, why } } ] }
+// Also: data/streamer_ideas.json (+ data/streaming.json) → out/streamer_ideas.csv, and data/streamer-scores.json
+// ({ "<game url>": { parts, why } }) → the streamer columns of out/top_steam.csv and out/top_roblox.csv.
 // games_json: the games each idea's text names, with link, thumbnail and numbers (shared/mentions.mjs).
 // (references/concepts.md describes each field.)
 // Usage: node ideas/build.mjs → out/ideas.csv, out/roblox_ideas.csv (+ data/refs.json cache)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { streamerCols, STREAMER_COLS } from '../shared/streamer.mjs';
 
 const UA = { 'user-agent': 'Mozilla/5.0 game-research' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,7 +98,7 @@ for (const x of src.ideas) {
     confidence: x.confidence ?? '', confidence_why: x.confidence_why || '',
     history_json: JSON.stringify((x.history || []).map((h) => ({ version: h.version || 1, idea: h.idea, pitch: h.pitch, logline: h.concept?.logline || '', total: ['demand', 'gap', 'buildable', 'hook', 'mp_twist'].reduce((s, k) => s + (Number(h[k]) || 0), 0) }))), refs_json: JSON.stringify(refs), elsewhere,
     references: refs.map((q) => q.name + (q.reviews ? ` (${(q.reviews / 1000).toFixed(1)}k reviews)` : q.players ? ` (${Math.round(q.players / 1000)}k playing)` : '')).join(', '),
-    total: n('demand') + n('gap') + n('buildable') + n('hook') + n('mp_twist') });
+    total: n('demand') + n('gap') + n('buildable') + n('hook') + n('mp_twist'), ...streamerCols(x.streamer) });
 }
 writeFileSync('data/refs.json', JSON.stringify(cache, null, 1));
 // Roblox refs: their icons (the same cache the hover cards use)
@@ -114,8 +118,47 @@ await addThumbs(rows.flatMap((r) => r.games));
 for (const r of rows) r.games_json = JSON.stringify(r.games);
 // ties: higher demand first, then the stronger hook
 rows.sort((a, b) => b.total - a.total || (Number(b.demand) || 0) - (Number(a.demand) || 0) || (Number(b.hook) || 0) - (Number(a.hook) || 0)).forEach((r, i) => { r.rank = i + 1; });
-const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total', 'confidence', 'confidence_why', 'options_json', 'games_json'];
+const cols = ['id', 'version', 'parent', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', 'elsewhere', 'references', 'refs_json', 'concept_json', 'history_json', 'demand', 'gap', 'buildable', 'hook', 'mp_twist', 'total', 'confidence', 'confidence_why', 'options_json', 'games_json', ...STREAMER_COLS];
 const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 writeFileSync(outFile, [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\n') + '\n');
 console.log(`${outFile}:\n` + rows.map((r) => `${r.rank}. ${r.idea} (${r.total}/25${r.confidence !== '' ? `, ${r.confidence}% confidence` : ''}, ${JSON.parse(r.options_json).length} ways)`).join('\n'));
+}
+
+// ---- games streamers would play: data/streamer_ideas.json → out/streamer_ideas.csv (best score first), with this
+// week's streaming numbers (data/streaming.json) in the first row's trends_json
+const csvRows = (p) => {
+  if (!existsSync(p)) return null;
+  const text = readFileSync(p, 'utf8'), rows = []; let row = [], cell = '', inq = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inq) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else inq = false; } else cell += ch; }
+    else if (ch === '"') inq = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  const head = rows.shift() || [];
+  return { head, rows: rows.filter((x) => x.length > 1).map((x) => Object.fromEntries(head.map((h, i) => [h, x[i] ?? '']))) };
+};
+const qq = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+const writeRows = (f, cols, rows) => writeFileSync(f, [cols.join(','), ...rows.map((x) => cols.map((c) => qq(x[c])).join(','))].join('\n') + '\n');
+const picksSrc = read('data/streamer_ideas.json');
+if (picksSrc?.ideas?.length) {
+  const trends = read('data/streaming.json');
+  const picks = picksSrc.ideas.map((p) => {
+    const games = (p.games || []).filter((g) => /^https:\/\//.test(g.url || '')).slice(0, 4).map((g) => ({ name: g.name, url: g.url, platform: g.platform || '', note: g.note || '' }));
+    return { id: p.id, idea: p.idea, combo: p.kind || p.combo || '', group: p.group || '', pitch: p.pitch || '', evidence: p.evidence || '', ...streamerCols(p.streamer),
+      concept_json: JSON.stringify(p.concept || {}), refs_json: '[]', games_json: '[]', streamed_json: JSON.stringify(games),
+      options_json: JSON.stringify((p.options || []).slice(0, 10).map((o) => ({ name: o.name || '', how: o.how || '', why: o.why || '', confidence: Number(o.confidence) || null }))) };
+  }).filter((p) => p.streamer !== '').sort((a, b) => b.streamer - a.streamer).map((p, i) => ({ rank: i + 1, ...p }));
+  if (picks.length && trends?.summary) picks[0].trends_json = JSON.stringify({ at: trends.at || '', summary: trends.summary, top: trends.top || [], sources: (trends.sources || []).filter((x) => /^https:\/\//.test(x.url || '')) });
+  writeRows('out/streamer_ideas.csv', ['id', 'rank', 'idea', 'combo', 'group', 'pitch', 'evidence', ...STREAMER_COLS, 'concept_json', 'refs_json', 'games_json', 'streamed_json', 'options_json', 'trends_json'], picks);
+  console.log(`out/streamer_ideas.csv: ${picks.length} streamer picks`);
+}
+// ---- the top-10 games' streamer scores (Claude's, in data/streamer-scores.json, keyed by the game's link)
+const topScores = read('data/streamer-scores.json');
+if (topScores) for (const f of ['out/top_steam.csv', 'out/top_roblox.csv']) {
+  const t = csvRows(f); if (!t) continue;
+  for (const x of t.rows) Object.assign(x, streamerCols(topScores[x.url]));
+  writeRows(f, [...t.head.filter((c) => !STREAMER_COLS.includes(c)), ...STREAMER_COLS], t.rows);
+  console.log(`${f}: ${t.rows.filter((x) => x.streamer !== '').length}/${t.rows.length} streamer scores`);
 }

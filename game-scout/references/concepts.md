@@ -47,7 +47,8 @@ Prefer ideas that are cheap to test: one screen, one verb, readable in the first
       "confidence_why": "One or two sentences: what makes a playable day-one build likely or unlikely to be worth more work.",
       "options": [
         { "name": "Short name of this way", "how": "What to build, in one or two sentences.", "why": "The evidence or reason for this way.", "confidence": 45 }
-      ]
+      ],
+      "streamer": { "parts": { "watch": 7, "moments": 8, "chat": 6, "fresh": 7, "demand": 6 }, "why": "2–3 sentences: why streamers would pick it up or pass on it, with a number." }
     }
   ]
 }
@@ -59,6 +60,7 @@ Prefer ideas that are cheap to test: one screen, one verb, readable in the first
 - `confidence` (0–100): the chance that a one-day prototype of the idea turns out worth taking further. Each option has its own, moved up or down from the idea's by how strong its evidence is, how buildable it is in a day and how clear its hook is. They are judgment, like the scores; 50+ should be rare, and say why in `confidence_why`.
 - `refs`: 2–4 games to look at. A plain string is looked up on Steam and gets its store link and screenshots. For games elsewhere, give `{ "name", "url" }` (from `roblox_games.csv`, `web.csv` or `rising.csv`).
 - `version`, `parent`, `history`: managed by `scripts/ideas/iterate.mjs` (see SKILL.md). New ideas start at version 1 with no parent.
+- `streamer`: the streamer score (see "Streamer score" below). Every idea in both shortlists gets one.
 - Ranking is by total, then demand, then hook.
 
 ## The Roblox shortlist: data/roblox_ideas.json
@@ -79,6 +81,26 @@ They are judgment, and the dashboard says so. Be consistent and honest: a 5 shou
 - **buildable**: can one person build the first build in a day? 5 = one screen, simple rules; 1 = needs content, networking physics or a big art budget.
 - **hook**: does the shorts hook read in 3 seconds with the sound off?
 - **mp_twist**: how much better is it with other people? 5 = the core loop depends on them.
+
+## Streamer score
+
+Every idea on the page, and every top-10 game, carries a "would streamers play it?" score. Write five parts, 0–10 each; `ideas/build.mjs` adds them up (× 2, so 0–100) and names the rating: 80+ Streamer magnet, 65–79 Good for streams, 50–64 Some streamers, below that Not a streaming game.
+
+- **watch** (Fun to watch): a viewer who just tuned in gets what is happening at a glance; it looks good and has spectacle.
+- **moments** (Clip moments): fails, surprises, chaos, comedy or near-misses that make clips and shorts.
+- **chat** (Chat can play): viewers can vote, join, sabotage or play along; or the streamer can play it with streamer friends.
+- **fresh** (New every stream): runs, random events or other players make each session different, so it holds up for many streams.
+- **demand** (Streaming demand): how this kind of game does on Twitch, YouTube and Kick right now, from `data/streaming.json`.
+
+Be strict: 9–10 only for what is among the best for that part today; a quiet single-player puzzle with no surprises is 2–4 on most parts. `why` names what makes streamers pick it up or pass on it, with a number where you have one (a similar game's Twitch viewers).
+
+**The top-10 games** (`out/top_steam.csv`, `out/top_roblox.csv`): write `data/streamer-scores.json` as `{ "<the game's url from the csv>": { "parts": {…}, "why": "…" } }`, one per game. Look a game up on the web if you don't know it.
+
+## Games streamers would play: data/streaming.json and data/streamer_ideas.json
+
+**data/streaming.json**, this week's streaming numbers, from the web (TwitchTracker, SullyGnome, Streams Charts, news): `{ "at": "YYYY-MM-DD", "summary": "4–6 plain sentences with numbers: what is streamed most, what is rising, which small games broke out and why", "top": [{ "name": "category or game", "viewers": "average viewers or hours watched, with the period", "trend": "up|flat|down", "note": "one line" }], "sources": [{ "name", "url": "https://…" }] }`, with 10–15 rows in `top`. Say when a number comes from a secondary source.
+
+**data/streamer_ideas.json**, 8–12 original game ideas made for streamers: `{ "ideas": [{ "id": "strm-<kebab-case>", "idea": "2–5 word title", "kind": "Co-op horror", "pitch": "2 sentences: what you do and why it is fun to watch", "evidence": "1–2 sentences with the streaming numbers behind it", "games": [{ "name", "url": "https://…", "platform", "note": "its streaming numbers" }], "streamer": { "parts": {…}, "why": "…" }, "options": [{ "name", "how", "why", "confidence" }], "concept": { … } }] }`. Each is buildable as a browser game in a day, multiplayer or chat-playable where it helps, with 2–4 streamed games it learns from (real links) and 3 ways to build it. `concept` is optional, the same fields as a shortlist idea. Ids start with `strm-`. No existing game's name, characters or art. The page lists them best score first in their own section, "Games streamers would play".
 
 ## The quality bar
 

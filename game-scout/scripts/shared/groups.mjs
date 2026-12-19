@@ -65,4 +65,4 @@ export function totals(tables, focus) {
   }
   return out;
 }
-export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles', 'roblox_ideas', 'top_steam', 'top_roblox'];
+export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles', 'roblox_ideas', 'top_steam', 'top_roblox', 'streamer_ideas'];

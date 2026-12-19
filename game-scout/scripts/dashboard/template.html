@@ -53,6 +53,15 @@
   .way:last-child { border-bottom: 0; } .way .wtxt { flex: 1; font-size: 14px; } .way .ev { margin-top: 2px; }
   .oconf { font: 600 1.35rem var(--serif); font-variant-numeric: tabular-nums; min-width: 3.2rem; text-align: right; } .way .pgo { white-space: nowrap; min-width: 6.5rem; }
   .pcol { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .strm { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; vertical-align: middle; cursor: help; }
+  .strm.hi, .strmscore.hi { color: #7c3aed; } .strm.good, .strmscore.good { color: var(--ok, #1a7f37); } .strm.mid, .strmscore.mid { color: var(--warn, #b26b00); } .strm.lo, .strmscore.lo { color: var(--muted, #777); }
+  .strmbars { display: grid; gap: 4px; max-width: 460px; margin: 4px 0 6px; }
+  .strmbars .sb { display: grid; grid-template-columns: 9.5rem 1fr 3rem; gap: 8px; align-items: center; font-size: 0.82rem; }
+  .strmbars .sbar { height: 8px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; }
+  .strmbars .fill { height: 100%; } .fill.hi { background: #7c3aed; } .fill.good { background: var(--ok, #1a7f37); } .fill.mid { background: var(--warn, #b26b00); } .fill.lo { background: var(--muted, #777); }
+  .strmscore { text-align: right; min-width: 7rem; line-height: 1.1; } .strmscore b { font-size: 1.6rem; } .strmscore small { opacity: .7; } .strmscore .rt { font-size: 0.75rem; font-weight: 600; }
+  .strmtrend { margin: 0 0 12px; } .strmtrend > summary { cursor: pointer; font-weight: 600; }
+  .strmtop td.trend.up { color: var(--ok, #1a7f37); } .strmtop td.trend.down { color: #c0392b; }
   .pline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 13px; } .pdir { font-size: 12px; margin-top: 2px; }
   .chip.pst { font-weight: 600; margin-left: 0; } .idea .name .chip.pst { margin-left: 8px; }
   .chip.pst.playable { color: var(--ok); border-color: var(--ok); } .chip.pst.building { color: #b07d1e; border-color: #b07d1e; } .chip.pst.blocked { color: var(--bad); border-color: var(--bad); }
@@ -281,6 +290,12 @@
     <summary><h2>Roblox shortlist</h2><span class="peek">ideas for Roblox players</span></summary>
     <p class="sub">From what Roblox players play now. Same buttons as above. Prototypes are browser games.</p>
     <div class="ideas" data-draw="roblox_ideas"></div>
+  </details></section>
+
+  <section id="streamers"><details class="sec" open>
+    <summary><h2>Games streamers would play</h2><span class="peek">ideas scored for Twitch, YouTube and Kick</span></summary>
+    <p class="sub">Each idea is scored out of 100 on five parts (0–10 each): fun to watch, clip moments, chat can play, new every stream and streaming demand now. 80+ is a streamer magnet, 65–79 good for streams, 50–64 some streamers. The scores are Claude's judgment, from streaming numbers read on the web. Every shortlist idea and top-10 game carries the same score.</p>
+    <div class="ideas" data-draw="streamer_ideas"></div>
   </details></section>
 
   <section id="top10"><details class="sec" open>
