@@ -13,7 +13,7 @@ const fixes = existsSync('data/mention-fixes.json') ? JSON.parse(readFileSync('d
 // real game names that are also everyday words or genre labels, so they never become links
 const SKIP = ['Black', 'Impostor', 'Chess', 'Clicker', 'Tycoon', 'Obby', 'Survival', 'Horror', 'Racing', 'Puzzle', 'Party', 'Simulator', ...(fixes.skip || [])], ALIAS = fixes.alias || {};
 
-const readCsv = (f) => {
+export const readCsv = (f) => {
   if (!existsSync(f)) return [];
   const t = readFileSync(f, 'utf8'); const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < t.length; i++) {

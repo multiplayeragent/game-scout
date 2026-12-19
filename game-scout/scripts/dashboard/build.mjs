@@ -49,7 +49,8 @@ if (!current) {
 for (const f of readdirSync('out').filter((x) => x.endsWith('.csv'))) copyFileSync(join('out', f), join('history', current.id, f));
 const SLIM = { hits: ['appid', 'name', 'tags', 'reviews', 'est_revenue', 'url'], roblox_games: ['name', 'style', 'players_now', 'url'],
   web: ['name', 'site', 'genre', 'group', 'plays', 'is_new', 'url'], ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'], roblox_ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'],
-  roblox_styles: ['rank', 'style', 'group', 'games', 'players_now', 'share_pct', 'growth_30d_pct', 'new_share_pct'] };
+  roblox_styles: ['rank', 'style', 'group', 'games', 'players_now', 'share_pct', 'growth_30d_pct', 'new_share_pct'], mobile_ideas: ['id', 'idea', 'combo', 'group', 'pitch', 'total'],
+  ads_games: ['name', 'dev', 'group', 'meta_ads', 'google_ads_max', 'tiktok_top_ads', 'url'], ads_tiktok: ['id', 'brand', 'game', 'group', 'likes', 'link'] };
 const slim = (name, rows) => (SLIM[name] ? rows.map((r) => Object.fromEntries(SLIM[name].map((k) => [k, r[k] ?? '']))) : rows);
 const runs = runDirs().map((m, i) => {
   const t = {};
@@ -67,6 +68,14 @@ const reports = existsSync('reports') ? readdirSync('reports').filter((f) => f.e
 // questions asked with ask.mjs ("Has this game been made?")
 let asks = [];
 try { asks = JSON.parse(readFileSync('data/asks.json', 'utf8')); } catch {}
+// ad lookups saved by ads/lookup.mjs (data/ads-search/*.json), newest first; pictures are paths under out/
+const adLookups = existsSync('data/ads-search') ? readdirSync('data/ads-search').filter((f) => f.endsWith('.json')).map((f) => {
+  try { return { key: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join('data/ads-search', f), 'utf8')) }; } catch { return null; }
+}).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
+// the day's graphic (cross/daily.mjs): its facts; the picture and card are files next to each page (out/, history/<run>/)
+let daily = null;
+try { daily = JSON.parse(readFileSync('data/daily.json', 'utf8')); delete daily.prompt; } catch {}
+if (daily?.run && daily.run !== current.id) daily = null;   // another run's
 let protos = {};
 try { protos = JSON.parse(readFileSync('data/prototypes.json', 'utf8')); } catch {}
 // folders relative to the workspace (as proto.mjs records them), never a full path: the page may be shared
@@ -86,10 +95,12 @@ const safe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\
 const pages = runs.filter((r) => r.id === current.id || existsSync(join('history', r.id, 'game-scout.html'))).map((r) => r.id);
 const page = (where) => { const meta = { built: new Date().toISOString(), dir: basename(resolve('.')), run: current.id, where, pages };
   return readFileSync(join(here, 'template.html'), 'utf8')
+  .replace('__FAVICON__', () => png('favicon.png')).replace('__LOGO__', () => png('logo.png'))
   .replace('/*__D3__*/', () => safe(d3))
-  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};window.GS_ASKS=${JSON.stringify(asks)};${groupsJs}`))
+  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};window.GS_ASKS=${JSON.stringify(asks)};window.GS_ADS=${JSON.stringify(adLookups)};window.GS_DAILY=${JSON.stringify(daily)};${groupsJs}`))
   .replace('/*__APP__*/', () => safe(app))
   .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8'))); };
+const png = (f) => (existsSync(join(here, f)) ? 'data:image/png;base64,' + readFileSync(join(here, f)).toString('base64') : '');
 const html = page('out');
 writeFileSync(OUT, html);
 writeFileSync(join('history', current.id, 'game-scout.html'), page('history'));

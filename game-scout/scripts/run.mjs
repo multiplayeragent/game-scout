@@ -1,8 +1,11 @@
 // Run the collectors, then the analysis and the dashboard, from the workspace folder.
-// Usage: node <skill>/scripts/run.mjs [quick|full] [--only steam,roblox,mobile,web] [--skip …]
+// Usage: node <skill>/scripts/run.mjs [quick|full] [--only steam,roblox,mobile,ads,web] [--skip …]
 //   quick (default, ~40 min first time): Steam's last 90 days (details for the 300 most-reviewed), 150 Roblox
-//         histories, top 50 per Google Play chart, about half the Y8 and PlayDrop pages.
-//   full  (~3 h first time): Steam's last 365 days, 400 Roblox histories, top 100 per Play chart, every list page.
+//         histories, top 50 per Google Play chart, about half the Y8 and PlayDrop pages, ads for 20 top mobile
+//         games and TikTok's top game ads in 6 countries.
+//   full  (~3 h first time): Steam's last 365 days, 400 Roblox histories, top 100 per Play chart, every list page,
+//         ads for 30 games and TikTok in 11 countries.
+//   ads run after the mobile steps; TikTok and Meta need Playwright (optional, see ads/lib.mjs).
 //   Reruns within 6 days reuse cached details and are much faster.
 // The four platforms run side by side (each is a different site, read one request at a time); the steps
 // inside a platform run in order. Each step logs to logs/<step>.log. A platform whose step fails is
@@ -27,6 +30,10 @@ const CHAINS = {
   mobile: [['mobile/apple.mjs', []], ['mobile/play.mjs', [Q ? '50' : '100']], ['mobile/build.mjs', []]],
   web: [['portals/collect.mjs', []], ['portals/y8.mjs', Q ? ['quick'] : []], ['portals/playgama.mjs', []], ['portals/playdrop.mjs', Q ? ['quick'] : []]],
 };
+// ads read the mobile charts, so they run after the mobile steps (alone with --only ads, on the last mobile data)
+const want = (g) => (!only || only.includes(g)) && !skip.includes(g);
+const ADS = [['ads/collect.mjs', Q ? ['20', '6'] : ['30', '11']]];
+if (want('ads')) { if (want('mobile')) CHAINS.mobile.push(...ADS); else CHAINS.ads = ADS; }
 if (!existsSync(join(here, 'node_modules', 'd3'))) {
   console.log('installing script dependencies…');
   const r = spawnSync('npm', ['install', '--silent'], { cwd: here, stdio: 'inherit', shell: process.platform === 'win32' });
@@ -70,9 +77,9 @@ function step(file, a) {
   });
 }
 await Promise.all(Object.entries(CHAINS)
-  .filter(([g]) => (!only || only.includes(g)) && !skip.includes(g))
+  .filter(([g]) => want(g))
   .map(async ([, steps]) => { for (const [f, a] of steps) if (!(await step(f, a))) return; }));
-for (const f of ['cross/analyze.mjs', 'cross/top10.mjs', 'dashboard/build.mjs']) await step(f, []);
+for (const f of ['cross/analyze.mjs', 'cross/top10.mjs', 'cross/daily.mjs', 'dashboard/build.mjs']) await step(f, []);
 
 writeFileSync('data/last-run.json', JSON.stringify({ at: at.toISOString(), runId, mode, report }, null, 1));
 console.log(`\nRun ${runId} (${mode}) in ${mins(t00)} min:\n` + report.map((s) => `${s.ok ? 'ok  ' : 'FAIL'} ${s.step} (${s.minutes} min)`).join('\n'));

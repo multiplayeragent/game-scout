@@ -45,6 +45,9 @@ const MATCH = {
   genres: (r, f) => (f.kind === 'group' ? r.group === f.value : true),
   ideas: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.idea, r.combo, r.group, r.pitch)),
   roblox_ideas: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.idea, r.combo, r.group, r.pitch)),
+  mobile_ideas: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.idea, r.combo, r.group, r.pitch)),
+  ads_games: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.name, r.dev, r.group)),
+  ads_tiktok: (r, f) => (f.kind === 'group' ? r.group === f.value : has(f, r.brand, r.title, r.game, r.group)),
 };
 export const FOCUS_KINDS = { group: 'Kind of game', tag: 'Steam tag', word: 'Search word' };
 export const filterRows = (source, rows, focus) => (!focus || !MATCH[source] ? rows : rows.filter((r) => MATCH[source](r, focus)));
@@ -69,4 +72,4 @@ export function totals(tables, focus) {
   }
   return out;
 }
-export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles', 'roblox_ideas', 'top_steam', 'top_roblox', 'streamer_ideas', 'ios_games', 'ios_kinds', 'android_games', 'android_kinds'];
+export const SOURCES = ['summary', 'combos', 'tags', 'hits', 'ideas', 'genres', 'rising', 'web', 'roblox_games', 'roblox_styles', 'roblox_ideas', 'top_steam', 'top_roblox', 'streamer_ideas', 'ios_games', 'ios_kinds', 'android_games', 'android_kinds', 'mobile_ideas', 'ads_games', 'ads_tiktok'];

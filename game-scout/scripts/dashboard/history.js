@@ -60,14 +60,14 @@
   })();
   // the compared run's tables, for the shortlist's "holds since" check
   const setPrev = () => { const r = earlier.find((x) => x.id === vs); window.gsPrev = r ? { run: r.id, label: label(r), tables: r.tables } : null; };
-  setPrev(); window.dash?.draw('ideas'); window.dash?.draw('roblox_ideas');
+  setPrev(); window.dash?.draw('ideas'); window.dash?.draw('roblox_ideas'); window.dash?.draw('mobile_ideas');
 
   // ---- run bar
   $('#runName').textContent = label(cur);
   const vsSel = $('#vsSel');
   vsSel.replaceChildren(new Option('nothing', ''), ...earlier.map((r) => new Option(label(r), r.id)));
   vsSel.value = vs;
-  vsSel.addEventListener('change', () => { vs = vsSel.value; setPrev(); syncHash(); drawReport(); drawChanges(); window.dash?.draw('ideas'); window.dash?.draw('roblox_ideas'); });
+  vsSel.addEventListener('change', () => { vs = vsSel.value; setPrev(); syncHash(); drawReport(); drawChanges(); window.dash?.draw('ideas'); window.dash?.draw('roblox_ideas'); window.dash?.draw('mobile_ideas'); });
   const older = RUNS.filter((r) => !r.current && !r.tables).length;
   if (older) $('#refreshNote').textContent = `${older} older run${older > 1 ? 's' : ''} only in the table below (rebuild with --history to compare further back)`;
   async function copy(text, onFail) {
@@ -245,7 +245,8 @@
     const ow = key(B.web, 'url');
     if (A.web) block('Web games new to the lists', A.web.filter((r) => !ow.has(r.url)).sort((x, y) => (n(y.plays) || 0) - (n(x.plays) || 0)).slice(0, 10)
       .map((r) => [link(r.url, r.name), mk('span', 'muted', ` · ${r.site}${r.plays ? ` · ${short(n(r.plays))} plays` : ''} · ${r.group}`)]), 'None.');
-    for (const [t, title] of [['ideas', 'Shortlist'], ['roblox_ideas', 'Roblox shortlist']]) {
+    for (const [t, title] of [['ideas', 'Shortlist'], ['roblox_ideas', 'Roblox shortlist'], ['mobile_ideas', 'Mobile shortlist']]) {
+      if (t !== 'ideas' && !A[t] && !B[t]) continue;
       const oi = key(B[t], 'id'), ni = key(A[t], 'id');
       block(title, [...(A[t] || []).filter((r) => !oi.has(r.id)).map((r) => [mk('span', 'up', 'Added: '), mk('span', '', r.idea)]),
         ...(B[t] || []).filter((r) => !ni.has(r.id)).map((r) => [mk('span', 'down', 'Dropped: '), mk('span', '', r.idea)])]);

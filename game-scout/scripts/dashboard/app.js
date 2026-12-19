@@ -39,6 +39,29 @@
       : k === 'games' ? fmtInt(d3.sum(DATA.platforms || [], (p) => num(p.games))) : summary[k] != null ? (/pct/.test(k) ? d3.format('.1f')(num(summary[k])) + '%' : fmtInt(num(summary[k]))) : '—';
   });
 
+  // ---------- the day's graphic (cross/daily.mjs → window.GS_DAILY): the facts drawn over its painted picture, which
+  // sits next to the page (out/daily-art.png, or history/<run>/daily-art.png for a run's own page)
+  (() => {
+    const d = window.GS_DAILY, box = document.getElementById('daily');
+    const dd = document.getElementById('dailyDate'); if (dd) dd.textContent = d?.date || (META.built || '').slice(0, 10);
+    if (!box || !d?.panels?.length) return;
+    const dl = document.getElementById('dailyDl');
+    if (dl && d.card === 'daily.png') { dl.hidden = false; dl.href = 'daily.png'; dl.download = `game-scout-${d.run || 'today'}.png`; }
+    if (d.art === 'daily-art.png') document.getElementById('dailyArt').style.backgroundImage = 'url("daily-art.png")';
+    const lk = (cls, text, url) => { const u = safeUrl(url), e = mk(u ? 'a' : 'span', cls, text); if (u) { e.href = u; e.target = '_blank'; e.rel = 'noopener'; } return e; };
+    document.getElementById('dailyPanels').replaceChildren(...d.panels.map((p) => {
+      const c = mk('div', 'p'), n = lk('n', p.name, p.url); n.title = p.name;
+      c.append(mk('div', 'pl', p.platform), n, mk('div', 'bg', p.big), mk('div', 'ln', [p.kind, p.line].filter(Boolean).join(' · ')));
+      return c;
+    }));
+    document.getElementById('dailyStats').replaceChildren(...(d.stats || []).map((x) => {
+      const c = mk('div', 's'), v = x.url ? lk('sv', x.value, x.url) : mk(x.anchor ? 'a' : 'span', 'sv', x.value);
+      if (!x.url && x.anchor) v.href = '#' + x.anchor;
+      c.append(mk('div', 'sl', x.label), v, mk('div', 'sn', x.note)); return c;
+    }));
+    box.hidden = false;
+  })();
+
   // ---------- generic filters (.flt with data-t/data-field/data-op) and click-to-sort headers
   const DRAWS = { hits: ['hitsTable', 'count'], rising: ['risingTable', 'rcount'], web: ['webTable', 'wcount'], rgames: ['rgames', 'gcount'], rstyles: ['rstyles'] };
   const SORTSEL = { sort: 'hits', gsort: 'rgames', wsort: 'web' };
@@ -103,6 +126,7 @@
       const ta = mk('textarea'); ta.value = text; document.body.append(ta); ta.select();
       try { ok = document.execCommand('copy'); } catch {} ta.remove();
     }
+    if (!btn) return ok;
     const old = btn.textContent; btn.textContent = ok ? 'Copied: paste it into Claude' : 'Copy failed: select the text below'; setTimeout(() => { btn.textContent = old; }, 2500);
     if (!ok) { const pre = btn.closest('.idea')?.querySelector('pre.prompt'); if (pre) { pre.hidden = false; pre.textContent = text; } }
     return ok;
@@ -118,14 +142,17 @@
   const sentIn = (key, what, redraw) => { store.set(key, ''); toast(`Sent in: ${what}. Paste the prompt into Claude.`); redraw(); };
   const conceptText = (r, c) => JSON.stringify({ id: r.id, version: Number(r.version) || 1, idea: r.idea, combo: r.combo, group: r.group, pitch: r.pitch, concept: c }, null, 2);
   const dirNote = META.dir ? ` The Game Scout workspace is the folder named "${META.dir}".` : '';
+  // mobile shortlist ids start with mob-, streamer picks with strm-
+  const kindOf = (r) => (r.id.startsWith('strm-') ? 'streamer pick' : r.id.startsWith('mob-') ? 'mobile shortlist idea' : 'shortlist idea');
+  const phoneNote = (r) => (r.id.startsWith('mob-') ? '\n\nBuild it for a phone: portrait, one thumb, touch controls, sessions of a few minutes, and a first screen that plays without a tutorial. It is a browser game now; keep it easy to wrap for the App Store and Google Play later.' : '');
   const PROMPTS = {
-    iterate: (r, c, notes) => `Use the game-scout skill to iterate on shortlist idea "${r.id}" (version ${r.version || 1}).${dirNote}\n\nMy notes:\n${notes || '(none: tighten it and make the hook stronger)'}\n\nRewrite the concept with these notes as a new version (same id, version + 1, the old version kept in its history), re-score it against the data, then rebuild the dashboard.\n\nCurrent concept:\n${conceptText(r, c)}`,
-    variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
-    prototype: (r, c, notes) => `Build a playable prototype of this game concept as a single HTML file I can open in a browser. Build only "first build" for now, so I can test the hook today. It's designed to be played with friends, so make it multiplayer with Multiplayer Agent (multiplayeragent.com, the make-it-multiplayer skill). Keep it local for now: no publishing until I ask for a public link.\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+    iterate: (r, c, notes) => `Use the game-scout skill to iterate on ${kindOf(r)} "${r.id}" (version ${r.version || 1}).${dirNote}\n\nMy notes:\n${notes || '(none: tighten it and make the hook stronger)'}\n\nRewrite the concept with these notes as a new version (same id, version + 1, the old version kept in its history), re-score it against the data, then rebuild the dashboard.\n\nCurrent concept:\n${conceptText(r, c)}`,
+    variants: (r, c, notes) => `Use the game-scout skill to make 3 variants of ${kindOf(r)} "${r.id}".${dirNote} Each variant keeps what the data says works and changes one big thing (who plays and how many, the theme, or the core action). Score each against the data, add them to the shortlist as new ideas with parent "${r.id}", then rebuild the dashboard.\n\nMy notes:\n${notes || '(none)'}\n\nCurrent concept:\n${conceptText(r, c)}`,
+    prototype: (r, c, notes) => `Build a playable prototype of this game concept as a single HTML file I can open in a browser. Build only "first build" for now, so I can test the hook today.${phoneNote(r)} It's designed to be played with friends, so make it multiplayer with Multiplayer Agent (multiplayeragent.com, the make-it-multiplayer skill). Keep it local for now: no publishing until I ask for a public link.\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
     way: (r, c, notes, o, n, pr) => pr
-      ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
-      : `Use the game-scout skill to prototype way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
-    publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of ${r.id.startsWith('strm-') ? 'streamer pick' : 'shortlist idea'} "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
+      ? `Use the game-scout skill to do the next round of the prototype for way ${n} ("${o.name}") of ${kindOf(r)} "${r.id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
+      : `Use the game-scout skill to prototype way ${n} ("${o.name}") of ${kindOf(r)} "${r.id}".${dirNote}\n\nThe way to build it: ${o.name}: ${o.how}\nWhy: ${o.why}${phoneNote(r)}\n\nMy notes:\n${notes || '(none)'}\n\nConcept:\n${conceptText(r, c)}`,
+    publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of ${kindOf(r)} "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
   };
   const PROTOS = window.GS_PROTOS || {};
   const PSTATE = { building: 'Building', playable: 'Playable', blocked: 'Blocked' };
@@ -154,17 +181,34 @@
     return b;
   }
   // ---- games named in an idea's text become links with a hover card (games_json, from shared/mentions.mjs)
+  // pictures: https links, or files the collectors saved under out/img/ (a run's own page is in history/<run>/)
+  const localImg = (u) => (/^img\/[\w/.-]+\.(jpe?g|png|webp|gif)$/i.test(u || '') && !u.includes('..') ? (META.where === 'history' ? '../../out/' : '') + u : '');
+  const imgSrc = (u) => localImg(u) || (/^https:\/\/[^\s"'<>]+$/.test(u || '') ? u : '');
+  // ad lookups saved by ads/lookup.mjs (window.GS_ADS), found by the game's short name
+  const ADLOOKUPS = window.GS_ADS || [];
+  const GAME_PAGE = /apps\.apple\.com|play\.google\.com|store\.steampowered\.com|roblox\.com\/games|crazygames|poki\.com|y8\.com|playgama|playdrop/;
+  const adShort = (n) => String(n || '').replace(/\s*↗$/, '').split(/\s[-–—:|]\s|[:|]/)[0].replace(/[™®©]/g, '').trim();
+  const adNorm = (n) => adShort(n).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const savedAds = (n) => { const k = adNorm(n); return k ? ADLOOKUPS.find((r) => adNorm(r.q) === k || adNorm(r.name) === k) : null; };
   const gamesOf = (r) => { if (!r._games) { try { r._games = JSON.parse(r.games_json || '[]'); } catch { r._games = []; } } return r._games; };
   let gcard = null, gcardTimer = 0;
   function showCard(a, g) {
     clearTimeout(gcardTimer);
     if (!gcard) { gcard = mk('div', 'gcard'); gcard.addEventListener('mouseenter', () => clearTimeout(gcardTimer)); gcard.addEventListener('mouseleave', hideCard); document.body.append(gcard); }
     gcard.replaceChildren();
-    if (/^https:\/\/[^\s"'<>]+$/.test(g.img || '')) { const im = mk('img'); im.src = g.img; im.alt = ''; gcard.append(im); }
+    const src = g.src || imgSrc(g.img);
+    if (src) { const im = mk('img'); im.src = src; im.alt = ''; im.addEventListener('error', () => im.remove()); gcard.append(im); }
     const t = mk('div', 'gt'); t.append(mk('b', '', g.name), mk('span', 'gp', g.platform || '')); gcard.append(t);
     if (g.detail?.length) gcard.append(mk('div', 'gd', g.detail.join(' · ')));
     if (g.blurb) gcard.append(mk('div', 'gb', g.blurb.length > 220 ? g.blurb.slice(0, 220) + '…' : g.blurb));
     gcard.append(mk('div', 'gl', 'Click to open its page ↗'));
+    // a game's store or site page: its ads (a saved lookup, or a prompt that looks them up)
+    if (GAME_PAGE.test(g.url || a.href || '')) {
+      const nm = adShort(g.adName || g.name), bt = mk('button', 'btn xs gads-btn', savedAds(nm) ? 'Show its ads' : 'Look up its ads'); bt.type = 'button';
+      bt.title = savedAds(nm) ? 'Shows the saved ad lookup in the Ads section' : 'Copies a prompt that looks up its ads on Meta, Google and TikTok';
+      bt.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); gcard.style.display = 'none'; window.gsAdsLookup(nm, g.dev || ''); });
+      gcard.append(bt);
+    }
     const b = a.getBoundingClientRect();
     gcard.style.display = 'block';
     const w = gcard.offsetWidth, h = gcard.offsetHeight;
@@ -223,7 +267,7 @@
   const list = (items) => { const ul = mk('ul'); (items || []).forEach((t) => ul.append(mk('li', '', t))); return ul; };
   const block = (label, body) => { const d = mk('div', 'blk'); d.append(mk('div', 'lab', label)); d.append(typeof body === 'string' ? mk('p', '', body) : body); return d; };
 
-  const redrawIdeas = () => { dash.draw('ideas'); dash.draw('roblox_ideas'); dash.draw('streamer_ideas'); };
+  const redrawIdeas = () => { dash.draw('ideas'); dash.draw('roblox_ideas'); dash.draw('mobile_ideas'); dash.draw('streamer_ideas'); };
   // ---- would streamers play it? (shared/streamer.mjs): a 0–100 score from 5 parts, with the reasons
   const STRM_PARTS = [['watch', 'Fun to watch'], ['moments', 'Clip moments'], ['chat', 'Chat can play'], ['fresh', 'New every stream'], ['demand', 'Streaming demand']];
   const strmCls = (s) => (s >= 80 ? 'hi' : s >= 65 ? 'good' : s >= 50 ? 'mid' : 'lo');
@@ -244,7 +288,7 @@
   const drawIdeas = (srcName) => (el) => {
     const d = DATA[srcName] || [];
     el.replaceChildren();
-    if (!d.length) { el.append(mk('p', 'muted', srcName === 'roblox_ideas' ? 'No Roblox shortlist in this run.' : srcName === 'streamer_ideas' ? 'No streamer picks in this run. Ask Claude for games streamers would play.' : 'No shortlist yet. Ask Claude to write one from this data.')); return; }
+    if (!d.length) { el.append(mk('p', 'muted', srcName === 'roblox_ideas' ? 'No Roblox shortlist in this run.' : srcName === 'mobile_ideas' ? 'No mobile shortlist in this run.' : srcName === 'streamer_ideas' ? 'No streamer picks in this run. Ask Claude for games streamers would play.' : 'No shortlist yet. Ask Claude to write one from this data.')); return; }
     const strmPage = srcName === 'streamer_ideas';
     if (strmPage) {
       let tr = null; try { tr = JSON.parse(d[0].trends_json || 'null'); } catch {}
@@ -286,7 +330,7 @@
       det.addEventListener('toggle', () => { if (det.open) openIdeas.add(r.id); else openIdeas.delete(r.id); });
       const sum = mk('summary');
       sum.append(mk('div', 'rank', r.rank));
-      const img = refs.map((x) => (x.imgs || []).map(safeUrl).find(Boolean)).find(Boolean);
+      const img = refs.map((x) => (x.imgs || []).map(imgSrc).find(Boolean)).find(Boolean);
       if (img) { const im = mk('img', 'thumb'); im.src = img; im.alt = ''; im.loading = 'lazy'; sum.append(im); } else sum.append(mk('div', 'thumb'));
       const mid = mk('div');
       const title = mk('div', 'name', r.idea);
@@ -343,9 +387,9 @@
         const lr = mk('div', 'linkrow'); refs.forEach((x) => lr.append(link(x.url, `${x.name} ↗`)));
         const rs = mk('div', 'refs');
         for (const x of refs) {
-          const shots = (x.imgs || []).map(safeUrl).filter(Boolean);
+          const shots = (x.imgs || []).map(imgSrc).filter(Boolean);
           if (!shots.length) continue;
-          const box = mk('div', 'ref'); const t = mk('div', 'rt'); t.append(link(x.url, x.name)); if (x.reviews) t.append(mk('span', '', ` · ${fmtInt(num(x.reviews))} reviews`));
+          const box = mk('div', 'ref'); const t = mk('div', 'rt'); t.append(link(x.url, x.name)); if (x.note) t.append(mk('span', '', ` · ${x.note}`)); else if (x.reviews) t.append(mk('span', '', ` · ${fmtInt(num(x.reviews))} reviews`));
           const strip = mk('div', 'shots');
           shots.forEach((u) => { const a = mk('a'); const su = safeUrl(x.url); if (su) { a.href = su; a.target = '_blank'; a.rel = 'noopener'; } const im = mk('img'); im.src = u; im.alt = x.name; im.loading = 'lazy'; a.append(im); strip.append(a); });
           box.append(t, strip); rs.append(box);
@@ -443,6 +487,7 @@
   };
   dash.draw('ideas', drawIdeas('ideas'));
   dash.draw('roblox_ideas', drawIdeas('roblox_ideas'));
+  dash.draw('mobile_ideas', drawIdeas('mobile_ideas'));
   dash.draw('streamer_ideas', drawIdeas('streamer_ideas'));
 
   // ---------- top 10 to prototype, by the numbers (cross/top10.mjs)
@@ -788,7 +833,7 @@
       if (!rows.length) { emptyRow(el, 12, 'No games match.'); return; }
       for (const r of rows.slice(0, 200)) {
         const tr = el.insertRow();
-        const nm = tr.insertCell(); nm.append(link(r.url, r.name), mk('div', 'muted', r.dev)); if (r.blurb) nm.title = r.blurb;
+        const nm = tr.insertCell(); nm.append(link(r.url, r.name), adBtn(r.name, r.dev), mk('div', 'muted', r.dev)); if (r.blurb) nm.title = r.blurb;
         tr.insertCell().textContent = r.category || '—';
         const ch = tr.insertCell(); ch.className = 'n mrank'; ch.append(mk('div', '', `#${r.rank}`)); ch.title = r.chart;
         const mv = moveTxt(r); if (mv) ch.append(mk('div', mv === 'entered' || n(r.move) > 0 ? 'up' : n(r.move) < 0 ? 'down' : 'muted', mv));
@@ -813,6 +858,160 @@
   }
   mobileSection('ios');
   mobileSection('android');
+
+  // ---------- Ads: saved ad lookups (ads/lookup.mjs), the top mobile games' ads, TikTok's top game ads (ads/collect.mjs).
+  // Pictures are files saved under out/img/ads (the ad sites' links expire); each tile opens the ad on its own site.
+  const fmtDays = (d) => (d == null || d === '' ? '' : Number(d) === 0 ? 'started today' : `running ${d} day${Number(d) === 1 ? '' : 's'}`);
+  function adTile({ img, lines, href, site }) {
+    const t = mk('div', 'adtile'), m = mk(safeUrl(href) ? 'a' : 'div', 'admedia'), src = imgSrc(img);
+    if (safeUrl(href)) { m.href = href; m.target = '_blank'; m.rel = 'noopener'; m.title = `Open on ${site}`; }
+    if (src) { const im = mk('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; im.onerror = () => { im.remove(); m.prepend(mk('div', 'noimg', 'No picture')); }; m.append(im); } else m.append(mk('div', 'noimg', 'No picture'));
+    const info = mk('div', 'adinfo');
+    for (const l of lines) if (l) info.append(typeof l === 'string' ? mk('div', '', l) : l);
+    if (safeUrl(href)) info.append(link(href, `Open on ${site} ↗`));
+    t.append(m, info);
+    return t;
+  }
+  const ttTile = (a) => {
+    const likes = num(a.likes), ctr = a.ctr_pct !== undefined ? a.ctr_pct : a.ctr != null ? Math.round(a.ctr * 100) : '';
+    const game = a.game ? (() => { const d = mk('div'); d.append('For ', link(a.game_url, a.game)); return d; })() : null;
+    return adTile({ img: a.cover_local || a.img || a.cover, href: a.link, site: 'TikTok', lines: [mk('b', '', a.brand || '—'), a.title ? a.title.slice(0, 80) : '', game,
+      [Number.isFinite(likes) ? `${short(likes)} likes` : '', ctr !== '' && ctr != null ? `CTR top ${Math.max(1, 100 - Number(ctr))}%` : '', a.budget ? `${a.budget} budget` : ''].filter(Boolean).join(' · '),
+      [a.objective, a.seconds ? `${a.seconds}s` : '', (Array.isArray(a.seen_in) ? a.seen_in.join(' ') : a.seen_in) || ''].filter(Boolean).join(' · ')] });
+  };
+  const googleTile = (a) => adTile({ img: a.img_local || a.img, href: a.link, site: 'Google', lines: [mk('b', '', a.headline || a.app || a.format || 'Ad'), a.text || '',
+    [a.app && a.headline ? a.app : '', a.format].filter(Boolean).join(' · '), `shown ${a.first}${a.last && a.last !== a.first ? ' to ' + a.last : ''}`] });
+  PROMPTS.ads = (q, dev, again) => `Use the game-scout skill to look up ads for "${q}"${dev ? ` (developer ${dev})` : ''}${again ? ' again (refresh the saved lookup)' : ''}.${dirNote} Run ads/lookup.mjs for it, rebuild the dashboard, and tell me in a few lines what it runs on Meta, Google and TikTok.`;
+  function drawAdResult(el, r) {
+    el.replaceChildren();
+    const head = mk('div', 'muted', `${r.q}${r.dev ? ' · ' + r.dev : ''} · looked up ${String(r.at).slice(0, 16).replace('T', ' ')} `);
+    const again = mk('button', 'btn xs', 'Look again'); again.type = 'button'; again.title = 'Copies a prompt that refreshes this lookup';
+    again.addEventListener('click', () => copy(PROMPTS.ads(r.q, r.dev, true), again));
+    head.append(again); el.append(head);
+    const cols = mk('div', 'adcols');
+    const me = mk('div', 'adsrc'); me.append(mk('h4', '', 'Meta (Facebook, Instagram)'));
+    if (r.meta) {
+      const n = r.meta.ads.length;
+      const p = mk('div', '', n ? `${n} ads running now from ${r.meta.advertisers.join(', ')}; the oldest has run ${r.meta.oldest_days} days, ${r.meta.new_30d} started in the last 30 days. ` : 'No ads running now under this name. ');
+      p.append(link(r.meta.link, `All ${fmtInt(num(r.meta.total) || 0)} ads that mention "${r.q}" ↗`)); me.append(p);
+      const g = mk('div', 'adgrid');
+      for (const a of r.meta.ads.slice(0, 24)) g.append(adTile({ img: a.img, href: a.link, site: 'Meta', lines: [mk('b', '', fmtDays(a.days)), `since ${a.started}${a.versions ? ' · several versions' : ''}${a.video ? ' · video' : ''}`, a.text ? a.text.slice(0, 90) : ''] }));
+      me.append(g);
+    } else me.append(mk('div', 'muted', r.browser === false ? 'Not read: Meta needs the optional headless browser (see the skill).' : 'Meta could not be read.'));
+    const go = mk('div', 'adsrc'); go.append(mk('h4', '', 'Google (Search, YouTube, Play)'));
+    if (r.google?.name) {
+      const p = mk('div', '', `${r.google.name}: ${fmtInt(r.google.ads_min)}–${fmtInt(r.google.ads_max)} ads shown. `);
+      p.append(link(r.google.link, 'All its ads ↗'));
+      if (r.google.advertisers?.length > 1) p.append(mk('span', 'muted', ` · also ${r.google.advertisers.slice(1).map((a) => a.name).join(', ')}`));
+      go.append(p);
+      const g = mk('div', 'adgrid'); for (const a of r.google.ads.slice(0, 12)) g.append(googleTile(a)); go.append(g);
+    } else go.append(mk('div', 'muted', r.google ? 'No Google advertiser with this name or developer.' : 'Google could not be read.'));
+    const tk = mk('div', 'adsrc'); tk.append(mk('h4', '', 'TikTok top ads'));
+    if (r.tiktok?.length) { const g = mk('div', 'adgrid'); for (const a of r.tiktok) g.append(ttTile(a)); tk.append(g); }
+    else tk.append(mk('div', 'muted', "None of its ads are on TikTok's top ads lists read in the last ads run."));
+    cols.append(me, go, tk); el.append(cols);
+    const errs = (r.errors || []).filter((e) => !/skipped/.test(e)); if (errs.length) el.append(mk('div', 'muted', errs.join(' · ')));
+  }
+  // show a saved lookup, or copy a prompt that makes one
+  window.gsAdsLookup = (q, dev = '', btn = null) => {
+    const el = document.getElementById('adres'); if (!el) return;
+    const sec = document.querySelector('#ads details.sec'); if (sec && !sec.open) { sec.open = true; sec.dispatchEvent(new Event('toggle')); }
+    const qi = document.getElementById('adq'), di = document.getElementById('addev'); if (qi) qi.value = q; if (di && dev) di.value = dev;
+    const r = savedAds(q);
+    if (r) drawAdResult(el, r);
+    else {
+      const text = PROMPTS.ads(q, dev);
+      copy(text, btn).then((ok) => toast(ok ? `Copied a prompt that looks up ${q}'s ads: paste it into Claude.` : 'Copy failed: the prompt is in the Ads section.'));
+      const pre = mk('pre', 'prompt', text);
+      el.replaceChildren(mk('p', 'sub', `No saved ad lookup for ${q} yet. The prompt below was copied: paste it into Claude, which runs the lookup and rebuilds this page.`), pre);
+    }
+    document.getElementById('ads')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const adBtn = (name, dev) => {
+    const nm = adShort(name), has = !!savedAds(nm), b = mk('button', 'btn xs adbtn', has ? 'Ads ✓' : 'Ads'); b.type = 'button';
+    b.title = has ? `Show the saved ad lookup for ${nm}` : `Copies a prompt that looks up ${nm}'s ads`;
+    b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); window.gsAdsLookup(nm, dev || '', b); });
+    return b;
+  };
+  (() => {
+    const form = document.getElementById('adform');
+    form?.addEventListener('submit', (e) => { e.preventDefault(); const q = document.getElementById('adq').value.trim(); if (q) window.gsAdsLookup(q, document.getElementById('addev').value.trim(), form.querySelector('button')); });
+    const chips = document.getElementById('adsaved');
+    if (chips) {
+      chips.replaceChildren();
+      if (ADLOOKUPS.length) chips.append(mk('span', 'muted', 'Saved lookups: '));
+      ADLOOKUPS.forEach((r) => { const b = mk('button', 'btn xs', r.q + (r.dev ? ` (${r.dev})` : '')); b.type = 'button'; b.addEventListener('click', () => drawAdResult(document.getElementById('adres'), r)); chips.append(b); });
+    }
+    const el = document.getElementById('adres');
+    if (el && ADLOOKUPS.length) drawAdResult(el, ADLOOKUPS[0]);
+    const pk = document.getElementById('adpeek');
+    if (pk) pk.textContent = [DATA.ads_games?.length && `${DATA.ads_games.length} top games`, DATA.ads_tiktok?.length && `${DATA.ads_tiktok.length} TikTok ads`, ADLOOKUPS.length && `${ADLOOKUPS.length} saved lookups`].filter(Boolean).join(' · ') || 'look up any game\'s ads';
+  })();
+  dash.draw('adGames', (el) => {
+    const d = DATA.ads_games || [];
+    el.replaceChildren();
+    if (!d.length) { emptyRow(el, 8, 'Not collected in this run (run.mjs --only ads).'); return; }
+    for (const r of sortH('adg', filter('adg', d))) {
+      const tr = el.insertRow();
+      const n = tr.insertCell(); n.append(link(r.url, r.name), adBtn(r.name, r.dev));
+      n.append(mk('div', 'muted', [r.dev, r.ios_grossing && `iOS #${r.ios_grossing} grossing`, r.android_grossing && `Android #${r.android_grossing} grossing`, r.is_new === 'yes' && 'new'].filter(Boolean).join(' · ')));
+      const c = (v, f) => { const td = tr.insertCell(); td.className = 'n'; td.textContent = v === '' || v == null ? '—' : f ? f(v) : v; return td; };
+      const ma = c(r.meta_ads); if (safeUrl(r.meta_link)) ma.replaceChildren(link(r.meta_link, r.meta_ads === '' ? '—' : r.meta_ads));
+      c(r.meta_oldest_days, (v) => `${v} days`); c(r.meta_new_30d);
+      const ga = c(r.google_ads); if (safeUrl(r.google_link)) ga.replaceChildren(link(r.google_link, r.google_ads || '—'));
+      c(r.google_video_pct, (v) => v + '%'); c(r.tiktok_top_ads === '0' ? '' : r.tiktok_top_ads);
+      const th = tr.insertCell(), box = mk('div', 'adthumbs');
+      let sm = []; try { sm = JSON.parse(r.samples_json || '[]'); } catch {}
+      for (const x of sm) { const src = imgSrc(x.img); if (!src || !safeUrl(x.link)) continue; const a = mk('a'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; a.title = `${fmtDays(x.days)}: ${x.text}`; const im = mk('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; a.append(im); box.append(a); }
+      th.append(box);
+    }
+  });
+  DRAWS.adg = ['adGames'];
+  const ttRows = () => {
+    const d = DATA.ads_tiktok || [];
+    for (const [id, f] of [['ttc', (r) => String(r.seen_in || '').split(' ')], ['tto', (r) => [r.objective]]]) {
+      const sel = document.getElementById(id);
+      if (sel && sel.options.length < 2) for (const v of [...new Set(d.flatMap(f).filter(Boolean))].sort()) sel.append(new Option(v, v));
+    }
+    const v = (id) => document.getElementById(id)?.value || '', q = v('ttq').trim().toLowerCase(), c = v('ttc'), o = v('tto'), k = v('tts') || 'likes';
+    const nv = (x) => (x === '' || x == null ? -Infinity : num(x));
+    return d.filter((r) => (!c || String(r.seen_in).split(' ').includes(c)) && (!o || r.objective === o) && (!q || `${r.brand} ${r.title} ${r.game}`.toLowerCase().includes(q)))
+      .sort((a, b) => nv(b[k]) - nv(a[k]));
+  };
+  for (const id of ['ttq', 'ttc', 'tto', 'tts']) document.getElementById(id)?.addEventListener(id === 'ttq' ? 'input' : 'change', () => { dash.draw('adsTT'); dash.draw('ttCount'); });
+  dash.draw('ttCount', (el) => { const r = ttRows(); el.textContent = r.length ? `${fmtInt(r.length)} ads${r.length > 60 ? ', first 60 shown' : ''}` : ''; });
+  dash.draw('adsTT', (el) => {
+    const rows = ttRows();
+    el.replaceChildren();
+    if (!(DATA.ads_tiktok || []).length) { el.append(mk('p', 'muted', 'Not collected in this run. TikTok needs the optional headless browser (see the skill).')); return; }
+    if (!rows.length) { el.append(mk('p', 'muted', 'No ads match.')); return; }
+    for (const r of rows.slice(0, 60)) el.append(ttTile(r));
+  });
+
+  // ---------- hover card on every other link: built from what the page already has (no server): the link's row
+  // (its other cells or text), a picture in that row, the site, and for a game's page its ads
+  const SITES = [[/apps\.apple\.com/, 'App Store'], [/play\.google\.com/, 'Google Play'], [/steampowered\.com/, 'Steam'], [/roblox\.com/, 'Roblox'], [/crazygames/, 'CrazyGames'], [/poki\.com/, 'Poki'], [/y8\.com/, 'Y8'],
+    [/playgama/, 'Playgama'], [/playdrop/, 'PlayDrop'], [/facebook\.com\/ads/, 'Meta Ad Library'], [/adstransparency\.google/, 'Google Ads Transparency'], [/tiktok\.com/, 'TikTok'], [/rowatcher/, 'RoWatcher']];
+  const clip = (t, n = 70) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+  function cardFor(a) {
+    const url = a.href, name = a.textContent.replace(/\s*↗\s*$/, '').trim();
+    let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+    const site = (SITES.find(([re]) => re.test(url)) || [, host])[1];
+    const row = a.closest('tr, li, .adtile, .ref, .way, .wsite');
+    let detail = [];
+    if (row?.tagName === 'TR') detail = [...row.cells].filter((c) => !c.contains(a)).map((c) => c.innerText.replace(/\s+/g, ' ').trim()).filter((t) => t && t !== '—').slice(0, 4).map((t) => clip(t));
+    else if (row) { const t = row.innerText.replace(name, '').replace(/↗/g, '').replace(/\s+/g, ' ').replace(/^[\s·:,-]+/, '').trim(); if (t) detail = [clip(t, 160)]; }
+    const im = row?.querySelector('img'), td = a.closest('td');
+    return { name, url, platform: site, src: im?.getAttribute('src') || '', detail, blurb: td?.title || '', adName: name, dev: td?.querySelector('.muted')?.textContent.split(' · ')[0] || '' };
+  }
+  let pvTimer = 0;
+  document.addEventListener('mouseover', (e) => {
+    const a = e.target.closest?.('a[href^="http"]');
+    if (!a || a.classList.contains('gm') || a.closest('.gcard, .admedia, .adthumbs, .shots, .daynav, .daily')) return;
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(() => { if (a.matches(':hover')) showCard(a, cardFor(a)); }, 350);
+  });
+  document.addEventListener('mouseout', (e) => { const a = e.target.closest?.('a[href^="http"]'); if (a && !a.classList.contains('gm') && !a.contains(e.relatedTarget)) { clearTimeout(pvTimer); hideCard(); } });
 
   // ---------- new and already big
   const riRows = () => filter('rising', DATA.rising || []);

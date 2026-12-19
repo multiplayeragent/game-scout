@@ -13,10 +13,10 @@ const [id, way] = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.sta
 const n = Number(way);
 if (!id || !(n >= 1 && n <= 10)) { console.error('usage: proto.mjs <idea id> <way 1-10> --dir <folder> [--status …] [--link …] [--note …] [--round N]'); process.exit(1); }
 
-const ideas = ['data/ideas.json', 'data/roblox_ideas.json'].flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).ideas || [] : []));
+const ideas = ['data/ideas.json', 'data/roblox_ideas.json', 'data/mobile_ideas.json'].flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).ideas || [] : []));
 const asks = existsSync('data/asks.json') ? JSON.parse(readFileSync('data/asks.json', 'utf8')) : [];
 const strm = existsSync('data/streamer_ideas.json') ? JSON.parse(readFileSync('data/streamer_ideas.json', 'utf8')).ideas || [] : [];
-if (!ideas.some((x) => x.id === id) && !asks.some((a) => 'ask-' + a.id === id) && !strm.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json, data/roblox_ideas.json, data/streamer_ideas.json or data/asks.json (ask-<id>)`); process.exit(1); }
+if (!ideas.some((x) => x.id === id) && !asks.some((a) => 'ask-' + a.id === id) && !strm.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json, data/roblox_ideas.json, data/mobile_ideas.json, data/streamer_ideas.json or data/asks.json (ask-<id>)`); process.exit(1); }
 const status = flag('status');
 if (status && !['building', 'playable', 'blocked'].includes(status)) { console.error('--status must be building, playable or blocked'); process.exit(1); }
 const link = flag('link');

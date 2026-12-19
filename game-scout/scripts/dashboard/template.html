@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Scout: what to build next</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2a44'/%3E%3CclipPath id='l'%3E%3Ccircle cx='27' cy='27' r='16'/%3E%3C/clipPath%3E%3Ccircle cx='27' cy='27' r='16' fill='%232c3b5e'/%3E%3Cg clip-path='url(%23l)'%3E%3Crect x='15' y='30' width='6' height='16' rx='1.5' fill='%23f2b84b'/%3E%3Crect x='24' y='23' width='6' height='23' rx='1.5' fill='%23ef7a52'/%3E%3Crect x='33' y='15' width='6' height='31' rx='1.5' fill='%235ccf8a'/%3E%3C/g%3E%3Ccircle cx='27' cy='27' r='16' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Cpath d='M39 39 L52 52' stroke='%23fff' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="__FAVICON__" type="image/png">
 <style>
   :root { --bg: #faf9f5; --panel: #ffffff; --fg: #1f1e1b; --muted: #6f6c64; --line: #e4e1d8; --ok: #2f7d4f; --bad: #b5452f; --axis: #b9b5aa; --accent: #c4623d;
     --r: 8px; --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; --serif: ui-serif, Georgia, "Times New Roman", serif; color-scheme: light; }
@@ -211,6 +211,43 @@
   .tops .parts { color: var(--muted); font-size: 11px; }
   .tops tr.crowdhead td { font-weight: 600; padding-top: 14px; color: var(--bad); border-top: 0; }
   details.how { margin: 4px 0 10px; } details.how > summary { cursor: pointer; color: var(--accent); }
+  /* header: logo, wordmark and the day's graphic (cross/daily.mjs) */
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand .logo { width: 56px; height: 56px; flex: none; filter: drop-shadow(0 2px 4px #0003); }
+  h1.wordmark { font: 400 2.4rem/1 var(--serif); letter-spacing: -0.01em; }
+  .wordmark span { font-weight: 700; color: #c47d0e; } :root[data-theme="dark"] .wordmark span { color: #f2b84b; }
+  .tagline { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .brand .dl { margin-left: auto; text-decoration: none; }
+  .daily { margin-top: 14px; border-radius: 14px; overflow: hidden; background: #11151f; color: #fff; border: 1px solid #2a3350; }
+  .daily[hidden] { display: none; }
+  .daily-art { position: relative; min-height: 300px; aspect-ratio: 1536 / 640; background: #1f2a44 center 25% / cover no-repeat; display: flex; align-items: flex-end; }
+  .daily-panels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
+  .daily-panels .p { padding: 70px 18px 16px; background: linear-gradient(#0000, #000c 50%); min-width: 0; }
+  .daily-panels .pl { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #f2b84b; font-weight: 700; }
+  .daily-panels .n { display: block; font-size: 19px; font-weight: 700; margin: 3px 0 2px; color: #fff; text-decoration: none; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .daily-panels a.n:hover { text-decoration: underline; }
+  .daily-panels .bg { font-size: 24px; font-weight: 800; color: #5ccf8a; font-variant-numeric: tabular-nums; }
+  .daily-panels .ln { font-size: 13px; color: #fffc; }
+  .daily-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: #2a3350; }
+  .daily-stats .s { background: #161c2b; padding: 12px 16px; min-width: 0; }
+  .daily-stats .sl { font-size: 12px; color: #fffa; }
+  .daily-stats .sv { font-size: 17px; font-weight: 700; margin: 3px 0; color: #fff; text-decoration: none; display: block; }
+  .daily-stats .sn { font-size: 12px; color: #fffb; }
+  @media (max-width: 760px) { .daily-panels, .daily-stats { grid-auto-flow: row; } .daily-art { aspect-ratio: auto; } }
+  /* ads */
+  .adgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .adtile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; font-size: 12px; }
+  .adtile .admedia { position: relative; aspect-ratio: 9 / 14; background: #111; display: flex; align-items: center; justify-content: center; }
+  .adtile .admedia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .adtile .admedia .noimg { color: #aaa; padding: 8px; text-align: center; }
+  .adtile .adinfo { padding: 8px 10px; display: grid; gap: 2px; } .adtile .adinfo b { font-weight: 600; }
+  #adres { margin: 12px 0; } .adcols { display: grid; gap: 12px; }
+  .adsrc { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: var(--panel); }
+  .adsrc h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; } .adsrc .adgrid { margin-top: 8px; }
+  .adthumbs { display: flex; gap: 4px; } .adthumbs img { width: 38px; height: 54px; object-fit: cover; border-radius: 3px; display: block; }
+  .adbtn { margin-left: 6px; } .gcard .gads-btn { margin-top: 6px; }
+  #adsaved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+  .askform input + input { flex: .6; }
 </style>
 <script>
   // theme: "auto" follows the system; the choice is kept in this browser
@@ -228,8 +265,19 @@
 <body>
 <div class="gs">
   <header>
-    <h1>Game Scout: what to build next</h1>
-    <p class="lede">Which kinds of games are winning players right now, which new games are already big, and a shortlist of game concepts to prototype. Built <span data-draw="meta" data-key="built"></span> from <span data-draw="meta" data-key="games"></span> games on <span data-draw="meta" data-key="platforms"></span>.</p>
+    <div class="brand">
+      <img class="logo" src="__LOGO__" alt="" width="56" height="56">
+      <div>
+        <h1 class="wordmark">Game <span>Scout</span></h1>
+        <div class="tagline">What to build next · <span id="dailyDate"></span></div>
+      </div>
+      <a class="btn dl" id="dailyDl" hidden download>Save today's graphic</a>
+    </div>
+    <section class="daily" id="daily" aria-label="Today's breakout games" hidden>
+      <div class="daily-art" id="dailyArt"><div class="daily-panels" id="dailyPanels"></div></div>
+      <div class="daily-stats" id="dailyStats"></div>
+    </section>
+    <p class="lede">Which kinds of games are winning players right now, which new games are already big, which ads they run, and shortlists of game concepts to prototype. Built <span data-draw="meta" data-key="built"></span> from <span data-draw="meta" data-key="games"></span> games on <span data-draw="meta" data-key="platforms"></span>.</p>
     <div class="daynav" id="daynav" aria-label="Runs, by day"></div>
     <div class="runbar">
       <span>Run <b id="runName"></b></span>
@@ -309,6 +357,12 @@
     <summary><h2>Roblox shortlist</h2><span class="peek">ideas for Roblox players</span></summary>
     <p class="sub">From what Roblox players play now. Same buttons as above. Prototypes are browser games.</p>
     <div class="ideas" data-draw="roblox_ideas"></div>
+  </details></section>
+
+  <section id="mobile-shortlist" data-need="mobile_ideas"><details class="sec" open>
+    <summary><h2>Mobile shortlist</h2><span class="peek">ideas for iPhone and Android</span></summary>
+    <p class="sub">From what is on the App Store and Google Play charts now. Same buttons as above. Prototypes are browser games built for a phone screen (portrait, one thumb, short sessions), easy to wrap for the stores later.</p>
+    <div class="ideas" data-draw="mobile_ideas"></div>
   </details></section>
 
   <section id="streamers"><details class="sec" open>
@@ -577,6 +631,33 @@
     </div>
   </details></section>
 
+  <section id="ads"><details class="sec">
+    <summary><h2>Ads: what mobile games run on TikTok, Meta and Google</h2><span class="peek" id="adpeek"></span></summary>
+    <p class="sub">TikTok's own list of its top game ads (last 180 days; the first page of each list per country, sorted 4 ways, for 3 ad goals), the ads the top mobile games run right now on Meta (Facebook, Instagram, Messenger), and how many ads each developer has shown on Google (Search, YouTube, Play; Google gives ranges). An ad that keeps running for weeks is usually earning its money. Pictures are saved copies; click one to open the ad on its own site, where it plays.</p>
+    <form id="adform" class="askform">
+      <input id="adq" type="text" maxlength="120" placeholder="A game's name, e.g. Royal Match" autocomplete="off" aria-label="Game">
+      <input id="addev" type="text" maxlength="120" placeholder="Developer (optional), e.g. Dream Games" autocomplete="off" aria-label="Developer">
+      <button class="btn" type="submit" title="Shows the saved lookup, or copies a prompt that looks its ads up">Look up ads</button>
+    </form>
+    <div id="adsaved"></div>
+    <div id="adres"></div>
+
+    <h3 class="h3">Ads the top mobile games run</h3>
+    <div class="tablewrap"><table data-t="adg">
+      <thead><tr><th data-field="name">Game</th><th class="n" data-field="meta_ads">Meta ads running</th><th class="n" data-field="meta_oldest_days">Longest running</th><th class="n" data-field="meta_new_30d">Started in last 30 days</th><th class="n" data-field="google_ads_max">Google ads shown</th><th class="n" data-field="google_video_pct">Video share</th><th class="n" data-field="tiktok_top_ads">TikTok top ads</th><th>Newest Meta ads</th></tr></thead>
+      <tbody data-draw="adGames"></tbody>
+    </table></div>
+
+    <h3 class="h3">TikTok's top game ads</h3>
+    <div class="controls">
+      <input type="search" id="ttq" placeholder="Search game or ad text" aria-label="Search game or ad text">
+      <select id="ttc" aria-label="Country"><option value="">Any country</option></select>
+      <select id="tto" aria-label="Ad goal"><option value="">Any goal</option></select>
+      <select id="tts" aria-label="Sort"><option value="likes">Most likes</option><option value="ctr_pct">Highest click-through</option><option value="comments">Most comments</option><option value="countries">Shown in most countries</option></select>
+      <span class="muted" data-draw="ttCount"></span>
+    </div>
+    <div class="adgrid" data-draw="adsTT"></div>
+  </details></section>
 
   <section id="platforms" data-need="genres"><details class="sec">
     <summary><h2>Where players are on Roblox, mobile and Steam, by kind of game</h2><span class="peek">heatmap</span></summary>
@@ -637,6 +718,7 @@
       <li>Players add tags, and popular games collect more of them, so a small tag can look better than it is. Treat a high rate on few releases as a lead, not proof. Recent games haven't had time to collect reviews.</li>
       <li>Roblox: every game on Roblox's discovery lists for 4 devices and 8 countries, with players, visits, creation date and genre from Roblox's public games API. Player history comes from <a href="https://rowatcher.com" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, CC BY 4.0. A game's creation date can be older than its launch.</li>
       <li>Google Play and App Store: the US top free, paid and grossing for all games and for each game category, and the all-games top free and grossing in the UK, Canada, Australia, Germany, France, Japan, Korea, Brazil and India. The App Store shows no downloads, so its rating count stands in for players. The kinds-of-game heatmap uses only the free and grossing category charts. A climb compares a game's place on the same chart with the run about a week earlier; "entered" means it was on none of the charts that run read. "Multiplayer" on mobile means the store description mentions online play, PvP, co-op, clans or similar. Mobile charts are bought with ads as much as earned.</li>
+      <li>Ads: TikTok Creative Center's top ads (page 1 of each list, last 180 days, read through a headless browser), Meta's Ad Library (ads running now whose text has the game's name as an exact phrase; the ones from the game's own advertiser are counted) and Google's Ads Transparency Center (the developer's ad count, as Google's range). Ads show what a game spends on, not what it earns. TikTok's own Ad Library needs a captcha, so it is not read.</li>
       <li>Kinds of game are a rough grouping of each platform's own genre names, so a cell compares like with like only roughly.</li>
       <li>Each run is saved in the workspace's history folder. The page compares this run with an earlier one and shows the headline numbers of every run; a quick run reads 90 days of Steam and a full run a year, so compare runs of the same kind.</li>
     </ul>

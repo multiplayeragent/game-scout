@@ -72,6 +72,16 @@ When Roblox was collected, write 4–6 more ideas for Roblox players in `data/ro
 - On Roblox every game is multiplayer, so `mp_twist` scores how much the other players make the moment.
 - Prototypes are still browser games that test the hook: no Roblox code.
 
+## The mobile shortlist: data/mobile_ideas.json
+
+When mobile was collected, write 4–6 ideas for phones in `data/mobile_ideas.json`, in the same format as `data/ideas.json` plus one field, `stores`: `"iOS"`, `"Android"` or `"both"` (where the evidence comes from and where the idea fits best). Ids start with `mob-`. They show as their own section, "Mobile shortlist", with the same buttons.
+
+- Build them on what is charting now: categories in `ios_kinds.csv` / `android_kinds.csv` where new games still reach top grossing (`new_in_grossing`, a young `grossing_top10_age_yrs`), few multiplayer games (`multiplayer_pct`), and games in `ios_games.csv` / `android_games.csv` that are new and high (`is_new`, `per_day`), climbing (`move`, `new_on_charts`) or charting in many countries (`countries`). A wave of look-alike new games (several tidy-up or sort games released the same month) is demand; none of them multiplayer is the gap. `ads_games.csv` says which of them are buying their place.
+- The evidence quotes store numbers: chart and place, release date, ratings or installs a day, countries.
+- A plain-string ref is a game's name exactly as in `ios_games.csv` or `android_games.csv`: it gets the store link, its place on the chart, its ratings (App Store) or installs (Google Play) and its store icon.
+- Design for a phone: portrait, one thumb, touch controls, sessions of a few minutes, a first screen that plays without a tutorial. Prototypes are browser games built for a phone screen, easy to wrap for the App Store and Google Play later. `buildable` asks whether a first playable web version fits in a day.
+- `mp_twist` scores how much playing with or against other people makes the moment; most chart hits are single-player, which is often the gap.
+
 ## Scores (1–5 each, total out of 25)
 
 They are judgment, and the dashboard says so. Be consistent and honest: a 5 should be rare.
