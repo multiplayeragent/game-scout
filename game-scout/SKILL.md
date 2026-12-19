@@ -1,6 +1,6 @@
 ---
 name: game-scout
-description: Market research for deciding which game to make next. Collects free, public data on what players are playing now across Steam, Roblox, the App Store, Google Play and browser game sites (CrazyGames, Y8, Poki, Playgama, PlayDrop), finds the kinds of games that are growing or breaking out, writes a shortlist of complete game concepts (core loop, multiplayer, hook, day-one build), and builds a filterable HTML dashboard where the user can iterate on those concepts. Use it whenever someone asks what game to build or prototype, what's trending or popular in games, which genres are growing on Roblox or Steam, how to find a game idea that has demand, wants game market research or a "game idea dashboard", wants to refresh their Game Scout data, or pastes a prompt copied from a Game Scout dashboard ("iterate on shortlist idea…", "make 3 variants of shortlist idea…", "prototype way N of shortlist idea…"), even if they never say "Game Scout".
+description: Market research for deciding which game to make next. Collects free, public data on what players are playing now across Steam, Roblox, the App Store, Google Play and browser game sites (CrazyGames, Y8, Poki, Playgama, PlayDrop), finds the kinds of games that are growing or breaking out, writes a shortlist of complete game concepts (core loop, multiplayer, hook, day-one build), and builds a filterable HTML dashboard where the user can iterate on those concepts. Use it whenever someone asks what game to build or prototype, what's trending or popular in games, which genres are growing on Roblox or Steam, how to find a game idea that has demand, wants game market research or a "game idea dashboard", wants to refresh their Game Scout data, or pastes a prompt copied from a Game Scout dashboard ("iterate on shortlist idea…", "make 3 variants of shortlist idea…", "prototype way N of shortlist idea…", "add this build to tonight's builds…"), even if they never say "Game Scout".
 ---
 
 # Game Scout
@@ -93,6 +93,14 @@ The page's box copies a prompt that starts "Use the game-scout skill to check wh
 - "…prototype my "Has this game been made?" idea <id>": the same build, using the question, its answer and follow-ups from `data/asks.json` as the concept.
 - "…next round of the prototype for my "Has this game been made?" idea <id>": as Workflow 2's Next round, recording `ask-<id> 1 --round M`.
 - "…research games like my "Has this game been made?" idea <id>" (an older idea saved with `--no-search`): `node "$S/ask.mjs" --research <id>`, then steps 2–5 with turn 0.
+
+## Workflow 6: tonight's builds
+
+Under each prototype's Next round, **Add to tonight's builds** copies a prompt that starts "Use the game-scout skill to add this build to tonight's builds for "<game>"", with the next round's prompt under "The build:".
+
+1. Write that build prompt (everything under "The build:") to a scratch file, then `node "$S/night.mjs" add <file> --name "<game>"`. A second add for a game that is still waiting joins the first one, so the game gets one round with both sets of notes.
+2. Tell the user it was added, with the line night.mjs printed (its place in line, or that it joined).
+3. The first time, check the nightly job exists. If it doesn't, print the command with `node "$S/night.mjs" schedule` (00:40 by default, or the time the user wants), say what it does, and run it once they agree. It runs `night.mjs run` from the workspace every night. That builds each waiting item in turn with `claude -p`, permission prompts off and questions disabled, so nothing stops to ask. Anything left at 09:00 waits for the next night. `list` and `remove <id>` show and take out waiting builds, and the log is `data/night.log`. The computer has to be on (Windows can wake it: tick "Wake the computer to run this task").
 
 ## The top 10, by the numbers
 

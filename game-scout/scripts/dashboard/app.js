@@ -342,7 +342,16 @@
             if (pr && store.get(`verdict:${r.id}:${n}`, '') !== 'kill' && !store.get(fbKey, '').trim()) { go.textContent = 'Type what to change first'; setTimeout(() => { go.textContent = 'Next round'; }, 2500); row.querySelector('textarea')?.focus(); return; }
             copy(PROMPTS.way(r, c, (pr && store.get(fbKey, '').trim()) || ta.value.trim(), o, n, pr), go);
           });
-          row.append(txt, pct, go);
+          // Add to tonight's builds: copies a prompt that queues this same round for the nightly run (night.mjs)
+          if (pr) {
+            const nb = mk('button', 'btn xs', "Add to tonight's builds"); nb.type = 'button'; nb.title = 'Copies a prompt that queues this next round to be built tonight';
+            nb.addEventListener('click', () => {
+              const notes = store.get(fbKey, '').trim();
+              if (store.get(`verdict:${r.id}:${n}`, '') !== 'kill' && !notes) { nb.textContent = 'Type what to change first'; setTimeout(() => { nb.textContent = "Add to tonight's builds"; }, 2500); row.querySelector('textarea')?.focus(); return; }
+              copy(PROMPTS.night(o.name, PROMPTS.way(r, c, notes, o, n, pr)), nb);
+            });
+            const col = mk('div', 'pcol'); col.append(go, nb); row.append(txt, pct, col);
+          } else row.append(txt, pct, go);
           wl.append(row);
         });
         body.append(block(`${opts.length} ways to build it, each with its own confidence. Prototype copies a prompt that builds that way in its own folder`, wl));
@@ -414,6 +423,8 @@
   PROMPTS.askProto = (a, notes, pr) => pr
     ? `Use the game-scout skill to do the next round of the prototype for my "Has this game been made?" idea ${a.id} ("${a.q}").${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`
     : `Use the game-scout skill to prototype my "Has this game been made?" idea ${a.id}.${dirNote}\n\nThe game: ${a.q}${notes ? `\n\nMy notes:\n${notes}` : ''}`;
+  // queue a build for tonight instead of now (night.mjs); the session confirms it in chat
+  PROMPTS.night = (name, build) => `Use the game-scout skill to add this build to tonight's builds for "${name}", and tell me when it is added.${dirNote}\n\nThe build:\n${build}`;
   PROMPTS.askResearch = (a) => `Use the game-scout skill to research games like my "Has this game been made?" idea ${a.id} (it was made without the search).${dirNote}\n\nThe game: ${a.q}`;
   (() => {
     const form = document.getElementById('askform'), inp = document.getElementById('askq');
@@ -470,6 +481,14 @@
           if (pr && !store.get(fbKey, '').trim()) { pg.textContent = 'Type what to change first'; setTimeout(() => { pg.textContent = 'Next round'; }, 2500); body.querySelector('textarea')?.focus(); return; }
           copy(PROMPTS.askProto(a, store.get(fbKey, '').trim(), pr), pg);
         }); acts.append(pg);
+        if (pr) {
+          const nb = mk('button', 'btn xs', "Add to tonight's builds"); nb.type = 'button'; nb.title = 'Copies a prompt that queues this next round to be built tonight';
+          nb.addEventListener('click', () => {
+            const notes = store.get(fbKey, '').trim();
+            if (!notes) { nb.textContent = 'Type what to change first'; setTimeout(() => { nb.textContent = "Add to tonight's builds"; }, 2500); body.querySelector('textarea')?.focus(); return; }
+            copy(PROMPTS.night(a.answer?.title || 'ask-' + a.id, PROMPTS.askProto(a, notes, pr)), nb);
+          }); acts.append(nb);
+        }
       }
       if (acts.childNodes.length) {
         body.append(acts);
