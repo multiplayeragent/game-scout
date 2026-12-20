@@ -62,9 +62,10 @@ pick(ios, 'iOS', Math.ceil(N / 2)); pick(android, 'Android', Math.ceil(N / 2));
 for (const [rows, store] of [[ios, 'iOS'], [android, 'Android']]) rows.filter((g) => g.is_new === 'yes' && (g.top_free || g.top_grossing)).sort((a, b) => (Number(a.top_free) || 999) - (Number(b.top_free) || 999)).slice(0, Math.max(1, Math.round(N / 6))).forEach((g) => add(g, store));
 const games = [...byName.values()];
 console.log('games to look up', games.length);
-for (const g of games) {
+for (const [gi, g] of games.entries()) {
+  if (gi) await sleep(20000); // Meta limits a computer that asks too fast (see ads/lib.mjs metaSearch)
   const t0 = Date.now();
-  const r = await adsFor({ name: g.name, dev: g.dev }, { tiktokAds: top, browser, details: false, reach: 25 });
+  const r = await adsFor({ name: g.name, dev: g.dev }, { tiktokAds: top, browser, details: false, reach: 15 });
   // Meta answers every search with "No ads match" when it is limiting this computer; top-grossing games always advertise,
   // so 3 in a row with nothing means that: stop without saving rather than write zeros
   metaEmpty = browser && r.meta && !r.meta.total ? metaEmpty + 1 : 0;
