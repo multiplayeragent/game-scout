@@ -228,6 +228,15 @@
   .daily-panels a.n:hover { text-decoration: underline; }
   .daily-panels .bg { font-size: 24px; font-weight: 800; color: #5ccf8a; font-variant-numeric: tabular-nums; }
   .daily-panels .ln { font-size: 13px; color: #fffc; }
+  .daily-panels .pb { margin-top: 8px; font-size: 12px; padding: 3px 9px; border-radius: 6px; border: 1px solid #fff6; background: #0006; color: #fff; cursor: pointer; }
+  .daily-panels .pb:hover { background: #f2b84b; color: #111; border-color: #f2b84b; }
+  .gbdlg { border: 1px solid #8884; border-radius: 10px; padding: 18px 20px; max-width: 520px; width: calc(100% - 32px); background: var(--bg); color: var(--fg); }
+  .gbdlg::backdrop { background: #0007; }
+  .gbdlg h3 { margin: 0 0 6px; font-size: 1.1rem; }
+  .gbdlg textarea { width: 100%; box-sizing: border-box; margin: 8px 0; }
+  .gbdlg .gbbar { display: flex; gap: 8px; align-items: center; }
+  #gprotos .gphead { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-weight: 600; margin-bottom: 4px; }
+  #gprotos .gphead .muted { font-weight: 400; }
   .daily-stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: #2a3350; }
   .daily-stats .s { background: #161c2b; padding: 12px 16px; min-width: 0; }
   .daily-stats .sl { font-size: 12px; color: #fffa; }
@@ -346,6 +355,12 @@
     </form>
     <div class="askvids"><input id="askvid" type="text" placeholder="Video links or video file paths (optional): YouTube, Shorts, TikTok… separate several with spaces" autocomplete="off"></div>
     <div id="asks" data-draw="asks"></div>
+  </details></section>
+
+  <section id="gameprotos" hidden><details class="sec" open>
+    <summary><h2>Prototypes from games</h2><span class="peek" id="gppeek"></span></summary>
+    <p class="muted">Hover any game, or use a headline panel, and press "Build a prototype from it".</p>
+    <div id="gprotos" data-draw="gameprotos"></div>
   </details></section>
 
   <section id="shortlist"><details class="sec" open>

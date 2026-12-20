@@ -1,7 +1,9 @@
 // Record a prototype's state, so the dashboard shows it beside the way to build the idea it came from.
 // Run from the workspace:
-//   node "$S/ideas/proto.mjs" <idea id | ask-<question id>> <way number, 1-10> --dir <prototype folder> [--status building|playable|blocked]
+//   node "$S/ideas/proto.mjs" <idea id | ask-<question id> | game-<slug>> <way number, 1-10> --dir <prototype folder> [--status building|playable|blocked]
 //        [--link https://…] [--note "one line"] [--round N]
+//   A prototype built from a game on the page ("Build a prototype from it") uses game-<slug> way 1, and the first record
+//   also takes --name "<game>" [--platform <platform>] [--url https://…], so the page can list it.
 // Writes data/prototypes.json: { "<idea id>": { "<way>": { dir, status, link, note, round, at } } }.
 // The folder is kept relative to the workspace; the page shows only its name.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -16,7 +18,8 @@ if (!id || !(n >= 1 && n <= 10)) { console.error('usage: proto.mjs <idea id> <wa
 const ideas = ['data/ideas.json', 'data/roblox_ideas.json', 'data/mobile_ideas.json'].flatMap((f) => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).ideas || [] : []));
 const asks = existsSync('data/asks.json') ? JSON.parse(readFileSync('data/asks.json', 'utf8')) : [];
 const strm = existsSync('data/streamer_ideas.json') ? JSON.parse(readFileSync('data/streamer_ideas.json', 'utf8')).ideas || [] : [];
-if (!ideas.some((x) => x.id === id) && !asks.some((a) => 'ask-' + a.id === id) && !strm.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json, data/roblox_ideas.json, data/mobile_ideas.json, data/streamer_ideas.json or data/asks.json (ask-<id>)`); process.exit(1); }
+const isGame = /^game-[\w-]{1,59}$/.test(id);
+if (!isGame && !ideas.some((x) => x.id === id) && !asks.some((a) => 'ask-' + a.id === id) && !strm.some((x) => x.id === id)) { console.error(`no idea "${id}" in data/ideas.json, data/roblox_ideas.json, data/mobile_ideas.json, data/streamer_ideas.json or data/asks.json (ask-<id>)`); process.exit(1); }
 const status = flag('status');
 if (status && !['building', 'playable', 'blocked'].includes(status)) { console.error('--status must be building, playable or blocked'); process.exit(1); }
 const link = flag('link');
@@ -27,7 +30,11 @@ const all = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
 const prev = all[id]?.[n] || {};
 const dir = flag('dir') ? relative(resolve('.'), resolve(flag('dir'))).replace(/\\/g, '/') : prev.dir;
 if (!dir) { console.error('--dir is needed the first time'); process.exit(1); }
-const next = { ...prev, dir, status: status || prev.status || 'building', link: link || prev.link || '', note: flag('note') ?? prev.note ?? '',
+const gUrl = flag('url');
+if (gUrl && !/^https:\/\//.test(gUrl)) { console.error('--url must be an https address'); process.exit(1); }
+const game = isGame ? { name: flag('name') || prev.game?.name || '', platform: flag('platform') ?? prev.game?.platform ?? '', url: gUrl || prev.game?.url || '' } : undefined;
+if (isGame && !game.name) { console.error('--name "<game>" is needed the first time for a game-<slug> prototype'); process.exit(1); }
+const next = { ...prev, ...(game ? { game } : {}), dir, status: status || prev.status || 'building', link: link || prev.link || '', note: flag('note') ?? prev.note ?? '',
   round: Number(flag('round')) || prev.round || 1, at: new Date().toISOString() };
 all[id] = { ...(all[id] || {}), [n]: next };
 mkdirSync('data', { recursive: true });

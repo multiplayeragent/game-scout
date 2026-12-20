@@ -52,6 +52,9 @@
     document.getElementById('dailyPanels').replaceChildren(...d.panels.map((p) => {
       const c = mk('div', 'p'), n = lk('n', p.name, p.url); n.title = p.name;
       c.append(mk('div', 'pl', p.platform), n, mk('div', 'bg', p.big), mk('div', 'ln', [p.kind, p.line].filter(Boolean).join(' · ')));
+      const pb = mk('button', 'pb', 'Build a prototype from it'); pb.type = 'button';
+      pb.addEventListener('click', () => window.gsBuildFrom({ name: p.name, platform: p.platform, url: safeUrl(p.url) || '', blurb: '', detail: [p.big, p.kind, p.line].filter(Boolean) }));
+      c.append(pb);
       return c;
     }));
     document.getElementById('dailyStats').replaceChildren(...(d.stats || []).map((x) => {
@@ -155,6 +158,38 @@
     publish: (r, notes, o, n, pr) => `Use the game-scout skill to give the prototype for way ${n} ("${o.name}") of ${kindOf(r)} "${r.id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`,
   };
   const PROTOS = window.GS_PROTOS || {};
+  // ---- "Build a prototype from it": any game on the page (hover card, headline panel) becomes a prototype,
+  // recorded as game-<slug> way 1 and listed under "Prototypes from games"
+  const gameId = (name) => 'game-' + (String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 59) || 'game');
+  const PLATFORM_OF = [[/apps\.apple\.com/, 'App Store'], [/play\.google\.com/, 'Google Play'], [/steampowered/, 'Steam'], [/roblox\.com/, 'Roblox'], [/crazygames/, 'CrazyGames'], [/poki\.com/, 'Poki'], [/y8\.com/, 'Y8'], [/itch\.io/, 'itch.io'], [/playgama/, 'Playgama']];
+  const cardGame = (g, a) => {
+    const url = safeUrl(g.url) || safeUrl(a?.href) || '';
+    const platform = (PLATFORM_OF.find(([re]) => re.test(url)) || [])[1] || g.platform || '';
+    const name = String(a?.classList.contains('gm') ? g.name : (a?.textContent || '').replace(/\s*↗$/, '').trim() || g.name).split(/\s[-–—|]\s/)[0].trim();
+    return { name, platform, url, blurb: g.blurb || '', detail: g.detail || [] };
+  };
+  const gameText = (g) => [`Game: ${g.name}`, g.platform && `Platform: ${g.platform}`, g.url && `Page: ${g.url}`, g.detail?.length && `Its numbers on the dashboard: ${g.detail.join(' · ')}`, g.blurb && `What its page says: ${g.blurb}`].filter(Boolean).join('\n');
+  const gamePhone = (g) => (/app store|google play|ios|android|mobile/i.test(g.platform || '') ? ' It is a phone game: build for portrait, one thumb, touch controls and sessions of a few minutes.' : '');
+  PROMPTS.game = (g, notes) => `Use the game-scout skill to prototype a game like ${g.name} (id "${gameId(g.name)}").${dirNote} Find out why it works (its page, gameplay videos, reviews), then build an original one-day multiplayer game on its core loop: its own name, theme, characters and art, never ${g.name}'s.${gamePhone(g)}\n\n${gameText(g)}\n\nMy notes:\n${notes || '(none)'}`;
+  PROMPTS.gameRound = (id, pr, notes) => `Use the game-scout skill to do the next round of the prototype for way 1 ("Like ${pr.game?.name || id}") of game "${id}".${dirNote} The prototype is in the folder "${pr.dir}" (round ${pr.round || 1} so far). Read its PROTOTYPE.md, add these notes to it as round ${(Number(pr.round) || 1) + 1}, make the changes, and record the new state. Keep it local unless my notes ask for a public link.\n\nMy notes:\n${notes || '(none: fix what is weakest and make the hook land faster)'}`;
+  PROMPTS.gamePublish = (id, pr, notes) => `Use the game-scout skill to give the prototype for way 1 ("Like ${pr.game?.name || id}") of game "${id}" a public link.${dirNote} The prototype is in the folder "${pr.dir}". Follow the skill's public-link steps: connect my Multiplayer Agent account, bring the analytics up to the full list, publish it, check the events and logs, and record the link.${notes ? `\n\nDo these changes first:\n${notes}` : ''}`;
+  let gbDlg = null;
+  window.gsBuildFrom = (g) => {
+    if (!g?.name) return;
+    const id = gameId(g.name);
+    if (PROTOS[id]?.[1]) { const sec = document.getElementById('gameprotos'); if (sec) { sec.querySelector('details').open = true; document.getElementById('gp-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } toast(`${g.name} already has a prototype: it's in "Prototypes from games"`); return; }
+    if (!gbDlg) { gbDlg = mk('dialog', 'gbdlg'); document.body.append(gbDlg); }
+    gbDlg.replaceChildren();
+    const ta = mk('textarea'); ta.rows = 3; ta.placeholder = 'Your twist or notes (optional): what to keep, what to change, players, device';
+    const go = mk('button', 'btn pgo', 'Copy prompt'); go.type = 'button';
+    const nb = mk('button', 'btn xs', "Copy for tonight's builds"); nb.type = 'button';
+    const no = mk('button', 'btn xs', 'Cancel'); no.type = 'button'; no.addEventListener('click', () => gbDlg.close());
+    go.addEventListener('click', async () => { if (await copy(PROMPTS.game(g, ta.value.trim()), go)) { gbDlg.close(); toast('Copied: paste it into Claude to build it'); } });
+    nb.addEventListener('click', async () => { if (await copy(PROMPTS.night(`Like ${g.name}`, PROMPTS.game(g, ta.value.trim())), nb)) { gbDlg.close(); toast("Copied: paste it into Claude to add it to tonight's builds"); } });
+    const bar = mk('div', 'gbbar'); bar.append(go, nb, no);
+    gbDlg.append(mk('h3', '', `Build a prototype from ${g.name}`), mk('p', 'muted', `Copies a prompt for Claude: it studies ${g.name}${g.platform ? ` (${g.platform})` : ''}, then builds an original one-day multiplayer game on its core loop, on your computer. Its own name and art, not a copy.`), ta, bar);
+    gbDlg.showModal(); ta.focus();
+  };
   const PSTATE = { building: 'Building', playable: 'Playable', blocked: 'Blocked' };
   const VERDICTS = [
     ['tested', 'Undecided', "You've tried it and haven't decided yet."],
@@ -207,6 +242,12 @@
       const nm = adShort(g.adName || g.name), bt = mk('button', 'btn xs gads-btn', savedAds(nm) ? 'Show its ads' : 'Look up its ads'); bt.type = 'button';
       bt.title = savedAds(nm) ? 'Shows the saved ad lookup in the Ads section' : 'Copies a prompt that looks up its ads on Meta, Google and TikTok';
       bt.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); gcard.style.display = 'none'; window.gsAdsLookup(nm, g.dev || ''); });
+      gcard.append(bt);
+    }
+    // any game: a prompt that builds an original prototype on its core loop
+    if (GAME_PAGE.test(g.url || a.href || '') || a.classList.contains('gm')) {
+      const bt = mk('button', 'btn xs gads-btn', 'Build a prototype from it'); bt.type = 'button';
+      bt.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); gcard.style.display = 'none'; window.gsBuildFrom(cardGame(g, a)); });
       gcard.append(bt);
     }
     const b = a.getBoundingClientRect();
@@ -545,6 +586,48 @@
     mkb?.addEventListener('click', () => { if (inp.value.trim()) copy(PROMPTS.askMake(inp.value.trim()), mkb); else inp.focus(); });
     const peek = document.getElementById('askpeek'); if (peek) peek.textContent = ASKS.length ? `${ASKS.length} asked` : '';
   })();
+  // ---------- Prototypes from games: every game-<slug> in data/prototypes.json, with the same buttons as a way's prototype
+  dash.draw('gameprotos', (el) => {
+    const list = Object.entries(PROTOS).filter(([id, w]) => /^game-/.test(id) && w?.[1]).sort((a, b) => String(b[1][1].at || '').localeCompare(String(a[1][1].at || '')));
+    const sec = document.getElementById('gameprotos'); if (sec) sec.hidden = !list.length;
+    const pk = document.getElementById('gppeek'); if (pk) pk.textContent = list.length ? `${list.length} game${list.length > 1 ? 's' : ''}` : '';
+    const redo = () => dash.draw('gameprotos');
+    el.replaceChildren(...list.map(([id, w]) => {
+      const pr = w[1], g = pr.game || { name: id.replace(/^game-/, '').replace(/-/g, ' ') };
+      const fbKey = `fb:${id}:1`, vk = `verdict:${id}:1`, cur = store.get(vk, '');
+      const box = mk('div', 'way'); box.id = 'gp-' + id;
+      const txt = mk('div', 'wtxt');
+      const head = mk('div', 'gphead'); head.append(safeUrl(g.url) ? link(g.url, g.name) : mk('b', '', g.name), mk('span', 'muted', g.platform || ''));
+      const line = mk('div', 'pline');
+      line.append(mk('span', 'chip pst ' + (pr.status || 'building'), PSTATE[pr.status] || 'Building'));
+      if (pr.dir && !/^([a-z]:|\/)/i.test(pr.dir)) { const lp = mk('a', '', 'Play it ↗'); lp.href = (META.where === 'history' ? '../../' : '../') + pr.dir.replace(/\/?$/, '/') + 'index.html'; lp.target = '_blank'; line.append(lp); }
+      if (safeUrl(pr.link)) line.append(link(pr.link, 'Public link ↗'));
+      else {
+        const pb = mk('button', 'btn xs', 'Get public link'); pb.type = 'button';
+        pb.addEventListener('click', async () => { if (await copy(PROMPTS.gamePublish(id, pr, store.get(fbKey, '').trim()), pb)) sentIn(fbKey, `public link for a game like ${g.name}`, redo); });
+        line.append(pb);
+      }
+      line.append(mk('span', 'muted', 'Verdict:'));
+      for (const [v, lab, tip] of VERDICTS) { const vb = mk('button', 'btn xs' + (cur === v ? ' on' : ''), lab); vb.type = 'button'; vb.title = tip; vb.addEventListener('click', () => { store.set(vk, cur === v ? '' : v); redo(); }); line.append(vb); }
+      txt.append(head, line, mk('div', 'pdir muted', [pr.note, `round ${pr.round || 1}`, pr.dir].filter(Boolean).join(' · ')));
+      if (cur !== 'kill') {
+        const fb = mk('div', 'fbbox'), fta = mk('textarea'); fta.rows = 3; fta.value = store.get(fbKey, '');
+        fta.placeholder = 'What should change in the next round? Type it or press Talk, then press Next round.';
+        fta.addEventListener('input', () => store.set(fbKey, fta.value));
+        const fbar = mk('div', 'fbbar'); fbar.append(micButton(fta, (v) => store.set(fbKey, v)), mk('span', 'muted', 'Next round, on the right, copies a prompt with this.'));
+        fb.append(fta, fbar); txt.append(fb);
+      }
+      const need = (b, label) => { b.textContent = 'Type what to change first'; setTimeout(() => { b.textContent = label; }, 2500); box.querySelector('textarea')?.focus(); };
+      const go = mk('button', 'btn pgo', 'Next round'); go.type = 'button';
+      go.addEventListener('click', () => { const notes = store.get(fbKey, '').trim(); if (cur !== 'kill' && !notes) return need(go, 'Next round'); copy(PROMPTS.gameRound(id, pr, notes), go).then((ok) => { if (ok) sentIn(fbKey, `next round of a game like ${g.name}`, redo); }); });
+      const nb = mk('button', 'btn xs', "Add to tonight's builds"); nb.type = 'button';
+      nb.addEventListener('click', () => { const notes = store.get(fbKey, '').trim(); if (cur !== 'kill' && !notes) return need(nb, "Add to tonight's builds"); copy(PROMPTS.night(`Like ${g.name}`, PROMPTS.gameRound(id, pr, notes)), nb).then((ok) => { if (ok) sentIn(fbKey, `a game like ${g.name} for tonight's builds`, redo); }); });
+      const col = mk('div', 'pcol'); col.append(go, nb);
+      box.append(txt, col);
+      return box;
+    }));
+  });
+
   dash.draw('asks', (el) => {
     const when = (iso) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const turn = (t, i) => {
