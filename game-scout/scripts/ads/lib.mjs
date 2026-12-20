@@ -127,7 +127,9 @@ export function audience(ads) {
     countries: Object.entries(s.countries).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k) };
 }
 
-export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 80 } = {}) {
+// reach: how many ads to read reach for (each is one request; too many in a row and Meta starts answering every search
+// with "No ads match", for an hour or more), read 400 ms apart
+export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 40 } = {}) {
   const page = await (await context()).newPage();
   const ids = {}; let tpl = null; // ad id → { page, copies }; the details request to replay
   const note = (t) => { for (const m of t.matchAll(/"ad_archive_id":"(\d+)"[^{}]{0,800}?"collation_count":(\d+|null)[^{}]{0,800}?"page_id":"(\d+)"/g)) ids[m[1]] ||= { page: m[3], copies: Number(m[2]) || 1 };
@@ -156,8 +158,11 @@ export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 80 } 
           text: lines.slice(si + 1).filter((s) => !/^\d+:\d+ \/ \d+:\d+$/.test(s) && !/^(https?:\/\/\S+|[\w.-]+\.(com|net|io|app|gg|games?)(\/\S*)?)$/i.test(s)).slice(0, 3).join(' ').slice(0, 240),
           video: !!v, poster: v?.poster || imgs[imgs.length - 1] || '' };
       }).filter(Boolean);
-      return { total: total ? Number(total.replace(/,/g, '')) : ads.length ? ads.length : 0, ads };
+      return { total: total ? Number(total.replace(/,/g, '')) : ads.length ? ads.length : 0, ads, loaded: !!total || ads.length > 0 || /No ads match/.test(document.body.innerText) };
     });
+    // a page that never showed results (a login wall, a slow load) is an error, not "no ads"
+    if (!r.loaded) throw new Error('the Ad Library page did not load its results');
+    delete r.loaded;
     const now = Date.now();
     for (const a of r.ads) { const t = Date.parse(a.started); a.days = Number.isFinite(t) ? Math.max(0, Math.round((now - t) / DAY)) : null; a.link = `https://www.facebook.com/ads/library/?id=${a.id}`; }
     // reach per ad: open one ad's details to capture the request, then ask it for each ad
@@ -170,6 +175,7 @@ export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 80 } 
           const b = page.getByText(label, { exact: true }).first();
           if (await b.count()) { await b.click({ timeout: 8000 }); for (let i = 0; i < 20 && !tpl; i++) await sleep(250); await page.keyboard.press('Escape').catch(() => {}); }
         }
+        r.reach_read = !!tpl;
         if (tpl) for (const a of r.ads.slice(0, reach)) {
           const t = await page.evaluate(async ([tpl, id, pid]) => {
             const body = new URLSearchParams(tpl.body), v = JSON.parse(body.get('variables'));
@@ -178,6 +184,7 @@ export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 80 } 
             return r.ok ? r.text() : '';
           }, [tpl, a.id, a.page_id]).catch(() => '');
           a.reach = reachOf(t);
+          await sleep(400);
           if (a.reach?.total && a.days != null) a.reach.per_day = Math.round(a.reach.total / Math.max(1, a.days));
         }
       } catch (e) { r.reach_error = e.message; }
@@ -287,21 +294,25 @@ export async function googleFor(q, dev = '', { details = true } = {}) {
   if (details) for (let i = 0; i < ads.length; i += 6) (await Promise.all(ads.slice(i, i + 6).map(googleDetails))).forEach((x, j) => { ads[i + j] = x; });
   return top ? { advertisers: advs, name: top.name, id: top.id, ads_min: top.ads_min, ads_max: top.ads_max, link: googleLink(top.id), ads } : { advertisers: [] };
 }
-export async function adsFor({ name, dev = '' }, { tiktokAds = [], browser = true, details = true } = {}) {
+// one game's Meta side: its own ads among those that name it (the advertiser is the game or its developer),
+// most reached first (EU + UK + Brazil reach), then the longest running
+export async function metaFor(q, dev = '', opts = {}) {
+  const m = await metaSearch(q, opts);
+  const mine = m.ads.filter((a) => sameName(a.adv, q) || (dev && sameName(a.adv, dev)));
+  const others = m.ads.filter((a) => !mine.includes(a));
+  const advs = [...new Set(mine.map((a) => a.adv))];
+  mine.sort((a, b) => (b.reach?.total || 0) - (a.reach?.total || 0) || (b.days ?? -1) - (a.days ?? -1));
+  const reached = mine.filter((a) => a.reach?.total);
+  return { link: m.link, total: m.total, advertisers: advs, ads: mine, other: others.length,
+    oldest_days: mine.length ? Math.max(...mine.map((a) => a.days ?? 0)) : null, new_30d: mine.filter((a) => a.days != null && a.days <= 30).length,
+    reach: !m.reach_read ? null : { total: reached.reduce((s, a) => s + a.reach.total, 0), ads: reached.length, checked: mine.filter((a) => 'reach' in a).length, audience: audience(reached),
+      top: reached[0]?.reach.total ?? 0, top_per_day: reached[0]?.reach.per_day ?? null } };
+}
+export async function adsFor({ name, dev = '' }, { tiktokAds = [], browser = true, details = true, reach = 40 } = {}) {
   const q = shortName(name);
   const out = { q, name, dev, at: new Date().toISOString(), meta: null, google: null, tiktok: [], errors: [] };
   // Meta (a browser page) and Google (plain requests) at the same time
-  const meta = !browser ? (out.errors.push('Meta: skipped (no headless browser)'), null) : (async () => {
-    const m = await metaSearch(q);
-    const mine = m.ads.filter((a) => sameName(a.adv, q) || (dev && sameName(a.adv, dev)));
-    const others = m.ads.filter((a) => !mine.includes(a));
-    const advs = [...new Set(mine.map((a) => a.adv))];
-    // most reached first (EU + UK + Brazil reach), then the longest running
-    const reached = mine.filter((a) => a.reach?.total);
-    out.meta = { link: m.link, total: m.total, advertisers: advs, ads: mine.sort((a, b) => (b.reach?.total || 0) - (a.reach?.total || 0) || (b.days ?? -1) - (a.days ?? -1)), other: others.length,
-      oldest_days: mine.length ? Math.max(...mine.map((a) => a.days ?? 0)) : null, new_30d: mine.filter((a) => a.days != null && a.days <= 30).length,
-      reach: reached.length ? { total: reached.reduce((s, a) => s + a.reach.total, 0), ads: reached.length, checked: mine.filter((a) => 'reach' in a).length, audience: audience(reached) } : null };
-  })().catch((e) => { out.errors.push(`Meta: ${e.message}`); });
+  const meta = !browser ? (out.errors.push('Meta: skipped (no headless browser)'), null) : metaFor(q, dev, { reach }).then((m) => { out.meta = m; }, (e) => { out.errors.push(`Meta: ${e.message}`); });
   const google = googleFor(q, dev, { details }).then((g) => { out.google = g; }, (e) => { out.errors.push(`Google: ${e.message}`); });
   await Promise.all([meta, google]);
   out.tiktok = tiktokAds.filter((a) => sameName(a.brand, q) || (dev && sameName(a.brand, dev)));

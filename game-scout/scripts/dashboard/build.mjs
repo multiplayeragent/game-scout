@@ -72,6 +72,11 @@ try { asks = JSON.parse(readFileSync('data/asks.json', 'utf8')); } catch {}
 const adLookups = existsSync('data/ads-search') ? readdirSync('data/ads-search').filter((f) => f.endsWith('.json')).map((f) => {
   try { return { key: f.replace(/\.json$/, ''), ...JSON.parse(readFileSync(join('data/ads-search', f), 'utf8')) }; } catch { return null; }
 }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at))) : [];
+// every lookup ever made (lookup.mjs keeps each in data/ads-search/history/), newest 60, with the saved ones from before
+const HD = 'data/ads-search/history';
+const adHistory = (existsSync(HD) ? readdirSync(HD).filter((f) => f.endsWith('.json')).map((f) => { try { return JSON.parse(readFileSync(join(HD, f), 'utf8')); } catch { return null; } }).filter(Boolean) : []);
+for (const r of adLookups) if (!adHistory.some((h) => h.q === r.q && h.at === r.at)) adHistory.push(r);
+adHistory.sort((a, b) => String(b.at).localeCompare(String(a.at))).splice(60);
 // the day's graphic (cross/daily.mjs): its facts; the picture and card are files next to each page (out/, history/<run>/)
 let daily = null;
 try { daily = JSON.parse(readFileSync('data/daily.json', 'utf8')); delete daily.prompt; } catch {}
@@ -97,7 +102,7 @@ const page = (where) => { const meta = { built: new Date().toISOString(), dir: b
   return readFileSync(join(here, 'template.html'), 'utf8')
   .replace('__FAVICON__', () => png('favicon.png')).replace('__LOGO__', () => png('logo.png'))
   .replace('/*__D3__*/', () => safe(d3))
-  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};window.GS_ASKS=${JSON.stringify(asks)};window.GS_ADS=${JSON.stringify(adLookups)};window.GS_DAILY=${JSON.stringify(daily)};${groupsJs}`))
+  .replace('/*__DATA__*/', () => safe(`window.GS_DATA=${JSON.stringify(data)};window.GS_META=${JSON.stringify(meta)};window.GS_RUNS=${JSON.stringify(runs)};window.GS_REPORTS=${JSON.stringify(reports)};window.GS_PROTOS=${JSON.stringify(protos)};window.GS_ASKS=${JSON.stringify(asks)};window.GS_ADS=${JSON.stringify(adLookups)};window.GS_ADS_HIST=${JSON.stringify(adHistory)};window.GS_DAILY=${JSON.stringify(daily)};${groupsJs}`))
   .replace('/*__APP__*/', () => safe(app))
   .replace('/*__HISTORY__*/', () => safe(readFileSync(join(here, 'history.js'), 'utf8'))); };
 const png = (f) => (existsSync(join(here, f)) ? 'data:image/png;base64,' + readFileSync(join(here, f)).toString('base64') : '');

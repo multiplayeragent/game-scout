@@ -967,7 +967,7 @@
   PROMPTS.ads = (q, dev, again) => `Use the game-scout skill to look up ads for "${q}"${dev ? ` (developer ${dev})` : ''}${again ? ' again (refresh the saved lookup)' : ''}.${dirNote} Run ads/lookup.mjs for it, rebuild the dashboard, and tell me in a few lines what it runs on Meta, Google and TikTok.`;
   function drawAdResult(el, r) {
     el.replaceChildren();
-    const head = mk('div', 'muted', `${r.q}${r.dev ? ` · ${r.dev}${r.dev_from && r.dev_from !== 'you' ? ` (developer from ${r.dev_from})` : ''}` : ' · developer not found'} · looked up ${String(r.at).slice(0, 16).replace('T', ' ')} `);
+    const head = mk('div', 'muted', `${r.earlier ? 'Earlier lookup: ' : ''}${r.q}${r.dev ? ` · ${r.dev}${r.dev_from && r.dev_from !== 'you' ? ` (developer from ${r.dev_from})` : ''}` : ' · developer not found'} · looked up ${new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} `);
     const again = mk('button', 'btn xs', 'Look again'); again.type = 'button'; again.title = 'Copies a prompt that refreshes this lookup';
     again.addEventListener('click', () => copy(PROMPTS.ads(r.q, r.dev, true), again));
     head.append(again); el.append(head);
@@ -979,8 +979,8 @@
       p.append(link(r.meta.link, `All ${fmtInt(num(r.meta.total) || 0)} ads that mention "${r.q}" ↗`)); me.append(p);
       // reach: people who saw each ad in the EU, the UK and Brazil (Meta publishes it there; not for the US)
       const rc = r.meta.reach, short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k' : String(v));
-      if (rc) { const au = rc.audience; me.append(mk('div', 'adreach', `Reach in the EU, UK and Brazil: ${short(rc.total)} people across ${rc.ads} of ${n} ads, most reached first.${au ? ` Who saw them: ${au.female_pct}% women, ${au.ages.map((x) => `${x.age} (${x.pct}%)`).join(' and ')}; top countries ${au.countries.join(', ')}.` : ''} Meta publishes no reach for the US.`)); }
-      else if (n) me.append(mk('div', 'muted', 'No reach numbers: these ads have not run in the EU, UK or Brazil, the only places Meta publishes reach.'));
+      if (rc?.total) { const au = rc.audience; me.append(mk('div', 'adreach', `Reach in the EU, UK and Brazil: ${short(rc.total)} people across ${rc.ads} of ${n} ads, most reached first.${au ? ` Who saw them: ${au.female_pct}% women, ${au.ages.map((x) => `${x.age} (${x.pct}%)`).join(' and ')}; top countries ${au.countries.join(', ')}.` : ''} Meta publishes no reach for the US.`)); }
+      else if (n) me.append(mk('div', 'muted', rc ? 'No reach numbers: these ads have not run in the EU, UK or Brazil, the only places Meta publishes reach.' : 'Reach was not read in this lookup: look it up again.'));
       const g = mk('div', 'adgrid');
       const top = r.meta.ads.filter((a) => a.reach?.total).slice(0, 3).map((a) => a.id);
       for (const a of r.meta.ads.slice(0, 24)) {
@@ -1045,8 +1045,17 @@
     const chips = document.getElementById('adsaved');
     if (chips) {
       chips.replaceChildren();
-      if (ADLOOKUPS.length) chips.append(mk('span', 'muted', 'Saved lookups: '));
-      ADLOOKUPS.forEach((r) => { const b = mk('button', 'btn xs', r.q + (r.dev ? ` (${r.dev})` : '')); b.type = 'button'; b.addEventListener('click', () => drawAdResult(document.getElementById('adres'), r)); chips.append(b); });
+      // every lookup ever made (ads/lookup.mjs keeps each in data/ads-search/history/), newest first
+      const HIST = window.GS_ADS_HIST || [];
+      if (HIST.length) chips.append(mk('span', 'muted', 'Earlier lookups: '));
+      const rs = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k' : String(v));
+      HIST.forEach((r) => {
+        const when = new Date(r.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        const b = mk('button', 'btn xs', `${r.q} · ${when}`); b.type = 'button';
+        b.title = [r.dev, r.meta ? `Meta ${r.meta.ads.length}` : '', r.meta?.reach?.total ? `reach ${rs(r.meta.reach.total)}` : '', r.google?.ads_max ? `Google ${r.google.ads_max}` : ''].filter(Boolean).join(' · ');
+        b.addEventListener('click', () => drawAdResult(document.getElementById('adres'), { ...r, earlier: true }));
+        chips.append(b);
+      });
     }
     const el = document.getElementById('adres');
     if (el && ADLOOKUPS.length) drawAdResult(el, ADLOOKUPS[0]);
@@ -1056,7 +1065,7 @@
   dash.draw('adGames', (el) => {
     const d = DATA.ads_games || [];
     el.replaceChildren();
-    if (!d.length) { emptyRow(el, 8, 'Not collected in this run (run.mjs --only ads).'); return; }
+    if (!d.length) { emptyRow(el, 10, 'Not collected in this run (run.mjs --only ads).'); return; }
     for (const r of sortH('adg', filter('adg', d))) {
       const tr = el.insertRow();
       const n = tr.insertCell(); n.append(link(r.url, r.name), adBtn(r.name, r.dev));
@@ -1064,11 +1073,15 @@
       const c = (v, f) => { const td = tr.insertCell(); td.className = 'n'; td.textContent = v === '' || v == null ? '—' : f ? f(v) : v; return td; };
       const ma = c(r.meta_ads); if (safeUrl(r.meta_link)) ma.replaceChildren(link(r.meta_link, r.meta_ads === '' ? '—' : r.meta_ads));
       c(r.meta_oldest_days, (v) => `${v} days`); c(r.meta_new_30d);
+      const rs = (v) => { const n = num(v); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n); };
+      const rc = c(r.meta_reach, (v) => (num(v) ? rs(v) : 'none'));
+      if (num(r.meta_reach)) { rc.title = [`${r.meta_reach_ads} ads reached ${fmtInt(num(r.meta_reach))} people in the EU, UK and Brazil`, r.meta_women_pct !== '' && `${r.meta_women_pct}% women`, r.meta_ages && `mostly ${r.meta_ages.replace(' ', ' and ')}`, r.meta_countries && `top countries ${r.meta_countries.split(' ').join(', ')}`].filter(Boolean).join(' · '); if (r.meta_women_pct !== '' && r.meta_women_pct != null) rc.append(mk('div', 'muted', `${r.meta_women_pct}% women`)); }
+      const tr2 = c(r.meta_top_reach, (v) => (num(v) ? rs(v) : '—')); if (num(r.meta_top_reach_day)) tr2.append(mk('div', 'muted', `${rs(r.meta_top_reach_day)}/day`));
       const ga = c(r.google_ads); if (safeUrl(r.google_link)) ga.replaceChildren(link(r.google_link, r.google_ads || '—'));
       c(r.google_video_pct, (v) => v + '%'); c(r.tiktok_top_ads === '0' ? '' : r.tiktok_top_ads);
       const th = tr.insertCell(), box = mk('div', 'adthumbs');
       let sm = []; try { sm = JSON.parse(r.samples_json || '[]'); } catch {}
-      for (const x of sm) { const src = imgSrc(x.img); if (!src || !safeUrl(x.link)) continue; const a = mk('a'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; a.title = `${fmtDays(x.days)}: ${x.text}`; const im = mk('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; a.append(im); box.append(a); }
+      for (const x of sm) { const src = imgSrc(x.img); if (!src || !safeUrl(x.link)) continue; const a = mk('a'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; a.title = `${x.reach ? `${fmtInt(x.reach)} reached · ` : ''}${fmtDays(x.days)}: ${x.text}`; const im = mk('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; a.append(im); box.append(a); }
       th.append(box);
     }
   });

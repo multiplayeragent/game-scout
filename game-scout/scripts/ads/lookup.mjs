@@ -38,6 +38,9 @@ r.browser = browser; r.dev_from = devFrom;
 const key = lookupKey(r.q, dev);
 mkdirSync('data/ads-search', { recursive: true });
 writeFileSync(`data/ads-search/${key}.json`, JSON.stringify(r, null, 1));
+// every lookup is also kept as an earlier lookup (the page lists them, newest first)
+mkdirSync('data/ads-search/history', { recursive: true });
+writeFileSync(`data/ads-search/history/${r.at.replace(/[^\d]/g, '').slice(0, 14)}-${key}.json`, JSON.stringify(r));
 console.log(`${r.q}${dev ? ` (${dev})` : ''}: Meta ${r.meta ? `${r.meta.ads.length} ads running from ${r.meta.advertisers.join(', ') || 'no matching advertiser'} (${r.meta.total} mention the name)` : '-'}; `
   + `Google ${r.google?.name ? `${r.google.name}, ${r.google.ads_min}–${r.google.ads_max} ads` : 'no advertiser found'}; TikTok top ads ${r.tiktok.length}`
   + `${r.errors.length ? `\n  ${r.errors.join('; ')}` : ''}\n→ data/ads-search/${key}.json (rebuild the dashboard to see it)`);

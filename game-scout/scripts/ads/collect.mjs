@@ -31,6 +31,7 @@ const readCsv = (f) => {
 const ios = readCsv('out/ios_games.csv'), android = readCsv('out/android_games.csv');
 if (!ios.length && !android.length) { console.error('No out/ios_games.csv or out/android_games.csv: run the mobile steps first (run.mjs --only mobile).'); process.exit(1); }
 const browser = await hasBrowser();
+let metaEmpty = 0;
 if (!browser) console.log(`No headless browser: reading Google only. ${BROWSER_HINT}`);
 
 // ---- TikTok top game ads
@@ -63,10 +64,14 @@ const games = [...byName.values()];
 console.log('games to look up', games.length);
 for (const g of games) {
   const t0 = Date.now();
-  const r = await adsFor({ name: g.name, dev: g.dev }, { tiktokAds: top, browser, details: false });
+  const r = await adsFor({ name: g.name, dev: g.dev }, { tiktokAds: top, browser, details: false, reach: 25 });
+  // Meta answers every search with "No ads match" when it is limiting this computer; top-grossing games always advertise,
+  // so 3 in a row with nothing means that: stop without saving rather than write zeros
+  metaEmpty = browser && r.meta && !r.meta.total ? metaEmpty + 1 : 0;
+  if (metaEmpty >= 3) { console.error(`Meta returned no ads for 3 games in a row (last: ${g.name}): it is limiting this computer. Nothing saved; try again in an hour or two.`); process.exit(2); }
   g.meta = r.meta; g.google = r.google; g.tt = r.tiktok.length; g.errors = r.errors.filter((e) => !/skipped/.test(e));
-  g.samples = [];
-  for (const a of (r.meta?.ads || []).slice(0, 4)) g.samples.push({ id: a.id, days: a.days, started: a.started, text: a.text.slice(0, 120), img: await keep(a.poster, `meta-${a.id}.jpg`), link: a.link });
+  g.samples = []; // its most reached Meta ads first
+  for (const a of (r.meta?.ads || []).slice(0, 4)) g.samples.push({ id: a.id, days: a.days, started: a.started, text: a.text.slice(0, 120), reach: a.reach?.total || 0, img: await keep(a.poster, `meta-${a.id}.jpg`), link: a.link });
   console.log(`  ${g.name}: Meta ${r.meta ? `${r.meta.ads.length} of ${r.meta.total}` : '-'}, Google ${r.google?.ads_max ?? '?'}, TikTok ${browser ? g.tt : '-'} (${((Date.now() - t0) / 1000).toFixed(0)}s)${g.errors.length ? ' ' + g.errors.join('; ') : ''}`);
   await sleep(1500);
 }
@@ -79,9 +84,12 @@ if (browser) writeFileSync('out/ads_tiktok.csv', csv(top.sort((a, b) => (b.likes
 writeFileSync('out/ads_games.csv', csv(games.map((g) => ({
   name: g.name, dev: g.dev, group: g.group, stores: [...g.stores].join(' '), ios_grossing: g.ios_grossing, android_grossing: g.android_grossing, is_new: g.is_new, url: g.url,
   meta_ads: g.meta ? g.meta.ads.length : '', meta_phrase_total: g.meta?.total ?? '', meta_oldest_days: g.meta?.oldest_days ?? '', meta_new_30d: g.meta?.new_30d ?? '',
-  meta_link: g.meta?.link || metaLink(shortName(g.name)), google_advertiser: g.google?.name || '', google_ads: g.google?.ads_max ? `${g.google.ads_min}–${g.google.ads_max}` : '',
+  meta_link: g.meta?.link || metaLink(shortName(g.name)),
+  // reach: people who saw the game's Meta ads in the EU, UK and Brazil (the only public reach), its best ad, and who they were
+  meta_reach: g.meta?.reach ? g.meta.reach.total : '', meta_reach_ads: g.meta?.reach?.ads ?? '', meta_top_reach: g.meta?.reach?.top ?? '', meta_top_reach_day: g.meta?.reach?.top_per_day ?? '',
+  meta_women_pct: g.meta?.reach?.audience?.female_pct ?? '', meta_ages: (g.meta?.reach?.audience?.ages || []).map((x) => x.age).join(' '), meta_countries: (g.meta?.reach?.audience?.countries || []).join(' '), google_advertiser: g.google?.name || '', google_ads: g.google?.ads_max ? `${g.google.ads_min}–${g.google.ads_max}` : '',
   google_ads_max: g.google?.ads_max || '', google_last: g.google?.ads?.[0]?.last || '', google_video_pct: g.google?.ads?.length ? Math.round(100 * g.google.ads.filter((a) => a.format === 'video').length / g.google.ads.length) : '',
   google_link: g.google?.link || '', tiktok_top_ads: browser ? g.tt : '', samples_json: JSON.stringify(g.samples), at,
-})), ['name', 'dev', 'group', 'stores', 'ios_grossing', 'android_grossing', 'is_new', 'url', 'meta_ads', 'meta_phrase_total', 'meta_oldest_days', 'meta_new_30d', 'meta_link',
+})), ['name', 'dev', 'group', 'stores', 'ios_grossing', 'android_grossing', 'is_new', 'url', 'meta_ads', 'meta_phrase_total', 'meta_oldest_days', 'meta_new_30d', 'meta_link', 'meta_reach', 'meta_reach_ads', 'meta_top_reach', 'meta_top_reach_day', 'meta_women_pct', 'meta_ages', 'meta_countries',
   'google_advertiser', 'google_ads', 'google_ads_max', 'google_last', 'google_video_pct', 'google_link', 'tiktok_top_ads', 'samples_json', 'at']));
 console.log(`saved ${browser ? `${top.length} TikTok ads, ` : 'Google only (no browser), '}${games.length} games`);
