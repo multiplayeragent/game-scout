@@ -66,7 +66,7 @@
   })();
 
   // ---------- generic filters (.flt with data-t/data-field/data-op) and click-to-sort headers
-  const DRAWS = { hits: ['hitsTable', 'count'], rising: ['risingTable', 'rcount'], web: ['webTable', 'wcount'], rgames: ['rgames', 'gcount'], rstyles: ['rstyles'] };
+  const DRAWS = { hits: ['hitsTable', 'count'], rising: ['risingTable', 'rcount'], web: ['webTable', 'wcount'], rgames: ['rgames', 'gcount'], rstyles: ['rstyles'], adg: ['adGames'] };
   const SORTSEL = { sort: 'hits', gsort: 'rgames', wsort: 'web' };
   const sortBy = {};
   const redraw = (t) => (DRAWS[t] || []).forEach((n) => dash.draw(n));
