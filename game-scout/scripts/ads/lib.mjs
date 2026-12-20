@@ -94,8 +94,46 @@ export async function tiktokDetail(id) { return ttAd(await ttGet(`/creative_rada
 
 // ---- Meta Ad Library
 export const metaLink = (q, country = 'US') => `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${country}&media_type=all&search_type=keyword_exact_phrase&q=${encodeURIComponent(`"${q}"`)}`;
-export async function metaSearch(q, { country = 'US', scrolls = 3 } = {}) {
+// How far each ad went. Meta publishes per-ad reach (people who saw it at least once, estimated) for ads shown in the EU,
+// the UK and Brazil, by country, age and gender, in each ad's "See ad details" (transparency rules there; US delivery
+// has no public numbers). One AdLibraryAdDetailsQuery per ad: the page's own request, captured once and replayed with
+// each ad's id (about 0.2 s each). The search results also say how many ads share each creative (collation_count):
+// an advertiser copying an ad into more ad sets is scaling it.
+const AGES = ['18-24', '25-34', '35-44', '45-54', '55-64', '65+'];
+function reachOf(t) {
+  const line = String(t || '').split('\n').find((l) => l.includes('transparency_by_location'));
+  let j; try { j = JSON.parse(line.replace(/^for \(;;\);/, '')); } catch { return null; }
+  const tr = (function find(o) { if (!o || typeof o !== 'object') return null; if (o.transparency_by_location) return o.transparency_by_location; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } return null; })(j);
+  if (!tr) return null;
+  const parts = { eu: tr.eu_transparency?.eu_total_reach, uk: tr.uk_transparency?.total_reach, br: tr.br_transparency?.total_reach };
+  const who = { female: 0, male: 0, unknown: 0, ages: Object.fromEntries(AGES.map((a) => [a, 0])), countries: {} };
+  for (const k of ['eu_transparency', 'uk_transparency', 'br_transparency']) for (const c of tr[k]?.age_country_gender_reach_breakdown || []) for (const g of c.age_gender_breakdowns || []) {
+    const n = (g.female || 0) + (g.male || 0) + (g.unknown || 0);
+    who.female += g.female || 0; who.male += g.male || 0; who.unknown += g.unknown || 0;
+    if (g.age_range in who.ages) who.ages[g.age_range] += n;
+    who.countries[c.country] = (who.countries[c.country] || 0) + n;
+  }
+  const total = (parts.eu || 0) + (parts.uk || 0) + (parts.br || 0);
+  return total ? { total, eu: parts.eu ?? null, uk: parts.uk ?? null, br: parts.br ?? null, who } : { total: 0 };
+}
+// who a set of ads reached, summed: share of women, the two biggest age bands, the top countries
+export function audience(ads) {
+  const s = { female: 0, male: 0, ages: Object.fromEntries(AGES.map((a) => [a, 0])), countries: {} };
+  for (const a of ads) { const w = a.reach?.who; if (!w) continue; s.female += w.female; s.male += w.male; for (const k in w.ages) s.ages[k] += w.ages[k]; for (const k in w.countries) s.countries[k] = (s.countries[k] || 0) + w.countries[k]; }
+  const n = s.female + s.male;
+  if (!n) return null;
+  const all = Object.values(s.ages).reduce((x, y) => x + y, 0) || 1;
+  return { female_pct: Math.round(100 * s.female / n), ages: Object.entries(s.ages).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => ({ age: k, pct: Math.round(100 * v / all) })),
+    countries: Object.entries(s.countries).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k) };
+}
+
+export async function metaSearch(q, { country = 'US', scrolls = 3, reach = 80 } = {}) {
   const page = await (await context()).newPage();
+  const ids = {}; let tpl = null; // ad id → { page, copies }; the details request to replay
+  const note = (t) => { for (const m of t.matchAll(/"ad_archive_id":"(\d+)"[^{}]{0,800}?"collation_count":(\d+|null)[^{}]{0,800}?"page_id":"(\d+)"/g)) ids[m[1]] ||= { page: m[3], copies: Number(m[2]) || 1 };
+    for (const m of t.matchAll(/"ad_archive_id":"(\d+)"[^{}]{0,800}?"page_id":"(\d+)"/g)) ids[m[1]] ||= { page: m[2], copies: null }; };
+  page.on('request', (r) => { const d = r.postData() || ''; if (!tpl && d.includes('AdLibraryAdDetailsQuery')) tpl = { url: r.url(), body: d }; });
+  page.on('response', async (r) => { if (/\/api\/graphql/.test(r.url())) { try { note(await r.text()); } catch {} } });
   try {
     await page.goto(metaLink(q, country), { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(() => /results?\b|No ads match/.test(document.body.innerText), null, { timeout: 25000 }).catch(() => {});
@@ -122,6 +160,28 @@ export async function metaSearch(q, { country = 'US', scrolls = 3 } = {}) {
     });
     const now = Date.now();
     for (const a of r.ads) { const t = Date.parse(a.started); a.days = Number.isFinite(t) ? Math.max(0, Math.round((now - t) / DAY)) : null; a.link = `https://www.facebook.com/ads/library/?id=${a.id}`; }
+    // reach per ad: open one ad's details to capture the request, then ask it for each ad
+    note(await page.content());
+    for (const a of r.ads) { const x = ids[a.id]; if (x) { a.copies = x.copies; a.page_id = x.page; } }
+    if (reach && r.ads.length) {
+      try {
+        for (const label of ['See ad details', 'See summary details']) {
+          if (tpl) break;
+          const b = page.getByText(label, { exact: true }).first();
+          if (await b.count()) { await b.click({ timeout: 8000 }); for (let i = 0; i < 20 && !tpl; i++) await sleep(250); await page.keyboard.press('Escape').catch(() => {}); }
+        }
+        if (tpl) for (const a of r.ads.slice(0, reach)) {
+          const t = await page.evaluate(async ([tpl, id, pid]) => {
+            const body = new URLSearchParams(tpl.body), v = JSON.parse(body.get('variables'));
+            v.adArchiveID = id; if (pid) v.pageID = pid; body.set('variables', JSON.stringify(v));
+            const r = await fetch(tpl.url, { method: 'POST', body, credentials: 'include', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+            return r.ok ? r.text() : '';
+          }, [tpl, a.id, a.page_id]).catch(() => '');
+          a.reach = reachOf(t);
+          if (a.reach?.total && a.days != null) a.reach.per_day = Math.round(a.reach.total / Math.max(1, a.days));
+        }
+      } catch (e) { r.reach_error = e.message; }
+    }
     return { q, link: metaLink(q, country), ...r };
   } finally { await page.close().catch(() => {}); }
 }
@@ -236,8 +296,11 @@ export async function adsFor({ name, dev = '' }, { tiktokAds = [], browser = tru
     const mine = m.ads.filter((a) => sameName(a.adv, q) || (dev && sameName(a.adv, dev)));
     const others = m.ads.filter((a) => !mine.includes(a));
     const advs = [...new Set(mine.map((a) => a.adv))];
-    out.meta = { link: m.link, total: m.total, advertisers: advs, ads: mine.sort((a, b) => (b.days ?? -1) - (a.days ?? -1)), other: others.length,
-      oldest_days: mine.length ? Math.max(...mine.map((a) => a.days ?? 0)) : null, new_30d: mine.filter((a) => a.days != null && a.days <= 30).length };
+    // most reached first (EU + UK + Brazil reach), then the longest running
+    const reached = mine.filter((a) => a.reach?.total);
+    out.meta = { link: m.link, total: m.total, advertisers: advs, ads: mine.sort((a, b) => (b.reach?.total || 0) - (a.reach?.total || 0) || (b.days ?? -1) - (a.days ?? -1)), other: others.length,
+      oldest_days: mine.length ? Math.max(...mine.map((a) => a.days ?? 0)) : null, new_30d: mine.filter((a) => a.days != null && a.days <= 30).length,
+      reach: reached.length ? { total: reached.reduce((s, a) => s + a.reach.total, 0), ads: reached.length, checked: mine.filter((a) => 'reach' in a).length, audience: audience(reached) } : null };
   })().catch((e) => { out.errors.push(`Meta: ${e.message}`); });
   const google = googleFor(q, dev, { details }).then((g) => { out.google = g; }, (e) => { out.errors.push(`Google: ${e.message}`); });
   await Promise.all([meta, google]);

@@ -977,8 +977,20 @@
       const n = r.meta.ads.length;
       const p = mk('div', '', n ? `${n} ads running now from ${r.meta.advertisers.join(', ')}; the oldest has run ${r.meta.oldest_days} days, ${r.meta.new_30d} started in the last 30 days. ` : 'No ads running now under this name. ');
       p.append(link(r.meta.link, `All ${fmtInt(num(r.meta.total) || 0)} ads that mention "${r.q}" ↗`)); me.append(p);
+      // reach: people who saw each ad in the EU, the UK and Brazil (Meta publishes it there; not for the US)
+      const rc = r.meta.reach, short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'k' : String(v));
+      if (rc) { const au = rc.audience; me.append(mk('div', 'adreach', `Reach in the EU, UK and Brazil: ${short(rc.total)} people across ${rc.ads} of ${n} ads, most reached first.${au ? ` Who saw them: ${au.female_pct}% women, ${au.ages.map((x) => `${x.age} (${x.pct}%)`).join(' and ')}; top countries ${au.countries.join(', ')}.` : ''} Meta publishes no reach for the US.`)); }
+      else if (n) me.append(mk('div', 'muted', 'No reach numbers: these ads have not run in the EU, UK or Brazil, the only places Meta publishes reach.'));
       const g = mk('div', 'adgrid');
-      for (const a of r.meta.ads.slice(0, 24)) g.append(adTile({ img: a.img, href: a.link, site: 'Meta', lines: [mk('b', '', fmtDays(a.days)), `since ${a.started}${a.versions ? ' · several versions' : ''}${a.video ? ' · video' : ''}`, a.text ? a.text.slice(0, 90) : ''] }));
+      const top = r.meta.ads.filter((a) => a.reach?.total).slice(0, 3).map((a) => a.id);
+      for (const a of r.meta.ads.slice(0, 24)) {
+        const R = a.reach, where = R?.total ? [R.eu && `EU ${short(R.eu)}`, R.uk && `UK ${short(R.uk)}`, R.br && `BR ${short(R.br)}`].filter(Boolean).join(' · ') : '';
+        const t = adTile({ img: a.img, href: a.link, site: 'Meta', lines: [R?.total ? mk('b', '', `${short(R.total)} reached${R.per_day ? ` · ${short(R.per_day)}/day` : ''}`) : '', where,
+          R && !R.total ? 'not shown in the EU, UK or Brazil' : '', mk(R?.total ? 'span' : 'b', '', fmtDays(a.days)),
+          `since ${a.started}${a.copies > 1 ? ` · ${a.copies} copies running` : a.versions ? ' · several versions' : ''}${a.video ? ' · video' : ''}`, a.text ? a.text.slice(0, 90) : ''] });
+        if (top.includes(a.id)) { t.classList.add('adtop'); t.prepend(mk('div', 'adrank', `#${top.indexOf(a.id) + 1} most reached`)); }
+        g.append(t);
+      }
       me.append(g);
     } else me.append(mk('div', 'muted', r.browser === false ? 'Not read: Meta needs the optional headless browser (see the skill).' : 'Meta could not be read.'));
     const go = mk('div', 'adsrc'); go.append(mk('h4', '', 'Google (Search, YouTube, Play)'));
