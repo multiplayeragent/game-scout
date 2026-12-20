@@ -62,6 +62,9 @@ pick(ios, 'iOS', Math.ceil(N / 2)); pick(android, 'Android', Math.ceil(N / 2));
 for (const [rows, store] of [[ios, 'iOS'], [android, 'Android']]) rows.filter((g) => g.is_new === 'yes' && (g.top_free || g.top_grossing)).sort((a, b) => (Number(a.top_free) || 999) - (Number(b.top_free) || 999)).slice(0, Math.max(1, Math.round(N / 6))).forEach((g) => add(g, store));
 const games = [...byName.values()];
 console.log('games to look up', games.length);
+// the last run's numbers, kept for a game Meta answers with no ads (it does that now and then when limiting this computer)
+let last = {};
+try { for (const g of JSON.parse(readFileSync('data/ads.json', 'utf8')).games || []) last[g.name] = g; } catch {}
 for (const [gi, g] of games.entries()) {
   if (gi) await sleep(20000); // Meta limits a computer that asks too fast (see ads/lib.mjs metaSearch)
   const t0 = Date.now();
@@ -71,6 +74,7 @@ for (const [gi, g] of games.entries()) {
   metaEmpty = browser && r.meta && !r.meta.total ? metaEmpty + 1 : 0;
   if (metaEmpty >= 3) { console.error(`Meta returned no ads for 3 games in a row (last: ${g.name}): it is limiting this computer. Nothing saved; try again in an hour or two.`); process.exit(2); }
   g.meta = r.meta; g.google = r.google; g.tt = r.tiktok.length; g.errors = r.errors.filter((e) => !/skipped/.test(e));
+  if (r.meta && !r.meta.total && last[g.name]?.meta?.total) { g.meta = last[g.name].meta; g.samples = last[g.name].samples || []; g.errors.push('Meta: answered no ads this time; last run\'s numbers kept'); console.log(`  ${g.name}: Meta answered no ads; kept the last numbers`); continue; }
   g.samples = []; // its most reached Meta ads first
   for (const a of (r.meta?.ads || []).slice(0, 4)) g.samples.push({ id: a.id, days: a.days, started: a.started, text: a.text.slice(0, 120), reach: a.reach?.total || 0, img: await keep(a.poster, `meta-${a.id}.jpg`), link: a.link });
   console.log(`  ${g.name}: Meta ${r.meta ? `${r.meta.ads.length} of ${r.meta.total}` : '-'}, Google ${r.google?.ads_max ?? '?'}, TikTok ${browser ? g.tt : '-'} (${((Date.now() - t0) / 1000).toFixed(0)}s)${g.errors.length ? ' ' + g.errors.join('; ') : ''}`);
