@@ -129,21 +129,26 @@ export async function metaSearch(q, { country = 'US', scrolls = 3 } = {}) {
 // ---- Google Ads Transparency Center (plain requests)
 // One request at a time, 2.5 s apart. Google sometimes answers Node's own HTTP client with 429 (its "unusual
 // traffic" page) while curl gets through, so a refused call is tried with curl (part of Windows 10+, macOS and most
-// Linux) when it is installed; if that fails too, wait 30 s, 60 s, 120 s and try again.
+// Linux) when it is installed. If that fails too: the collector (googlePatient(true)) waits 30 s, 60 s, 120 s and
+// tries again; a lookup from the page gives up at once and skips Google for 15 minutes, so it still answers in seconds.
 const run = promisify(execFile);
-let gNext = 0, gChain = Promise.resolve();
+let gNext = 0, gChain = Promise.resolve(), gPatient = false, gBlockedUntil = 0;
+export const googlePatient = (on) => { gPatient = !!on; };
+const BLOCKED = 'Google is limiting requests from this computer right now; try Look again in 15 minutes';
 function gPost(svc, req) { const p = gChain.then(() => gSend(svc, req)); gChain = p.catch(() => {}); return p; }
 async function gSend(svc, req) {
   const url = `https://adstransparency.google.com/anji/_/rpc/${svc}?authuser=`, body = 'f.req=' + encodeURIComponent(JSON.stringify(req));
+  if (!gPatient && Date.now() < gBlockedUntil) throw new Error(BLOCKED);
   for (let i = 0; ; i++) {
-    await sleep(Math.max(0, gNext - Date.now())); gNext = Date.now() + 2500;
+    await sleep(Math.max(0, gNext - Date.now())); gNext = Date.now() + (gPatient ? 2500 : 600);
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': UA }, body });
     if (r.ok) return r.json();
     try {
       const { stdout } = await run('curl', ['-s', '-f', '-X', 'POST', url, '-H', 'content-type: application/x-www-form-urlencoded', '-A', UA, '--data-binary', body], { timeout: 30000, maxBuffer: 20e6, windowsHide: true });
       return JSON.parse(stdout);
     } catch {}
-    if (r.status === 429 && i < 3) { await sleep(30000 * 2 ** i); continue; }
+    if (r.status === 429 && gPatient && i < 3) { await sleep(30000 * 2 ** i); continue; }
+    if (r.status === 429) { gBlockedUntil = Date.now() + 15 * 60e3; throw new Error(BLOCKED); }
     throw new Error(`Google ${svc}: ${r.status}`);
   }
 }
@@ -180,6 +185,35 @@ export const shortName = (name) => String(name || '').split(/\s[-–—:|]\s|[:|
 // the file name a lookup is saved under, data/ads-search/<key>.json
 export const lookupKey = (q, dev = '') => `${q} ${dev}`.toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
 
+// ---- a game's developer, for a lookup that came without one: the run's own data first ({ name, dev } rows),
+// then its store page when the link is known, then a name search on the App Store and Steam. Public, no keys.
+// Returns { dev, from } or { dev: '' }; never throws, so a lookup always goes on.
+const getJSON = async (u) => { const r = await fetch(u, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function steamDev(appid) {
+  const d = (await getJSON(`https://store.steampowered.com/api/appdetails?appids=${appid}&filters=basic,developers,publishers`))?.[appid]?.data;
+  return d?.publishers?.find(Boolean) || d?.developers?.find(Boolean) || '';
+}
+export async function devFor(name, { rows = [], url = '' } = {}) {
+  const q = shortName(name);
+  if (!q) return { dev: '' };
+  const hit = rows.find((r) => r.dev && sameName(r.name, q));
+  if (hit) return { dev: hit.dev, from: 'Game Scout data' };
+  const tries = [];
+  const ios = url.match(/apps\.apple\.com\/.*\bid(\d+)/), steam = url.match(/store\.steampowered\.com\/app\/(\d+)/);
+  if (ios) tries.push(async () => ({ dev: (await getJSON(`https://itunes.apple.com/lookup?id=${ios[1]}`)).results?.[0]?.artistName || '', from: 'App Store' }));
+  if (steam) tries.push(async () => ({ dev: await steamDev(steam[1]), from: 'Steam' }));
+  tries.push(async () => {
+    const r = (await getJSON(`https://itunes.apple.com/search?entity=software&limit=10&term=${encodeURIComponent(q)}`)).results || [];
+    return { dev: r.find((x) => sameName(x.trackName, q))?.artistName || '', from: 'App Store' };
+  });
+  tries.push(async () => {
+    const it = ((await getJSON(`https://store.steampowered.com/api/storesearch/?cc=us&l=en&term=${encodeURIComponent(q)}`)).items || []).find((x) => sameName(x.name, q));
+    return { dev: it ? await steamDev(it.id) : '', from: 'Steam' };
+  });
+  for (const t of tries) { try { const r = await t(); if (r.dev) return r; } catch {} }
+  return { dev: '' };
+}
+
 // Everything public about one game's ads: its Meta ads running now, its developer's Google ads, its TikTok top ads.
 // With no browser, Meta is skipped (errors says so) and TikTok comes only from tiktokAds (data/ads.json).
 // the Google side alone: the advertiser that matches the game or its developer, and its newest creatives
@@ -196,16 +230,17 @@ export async function googleFor(q, dev = '', { details = true } = {}) {
 export async function adsFor({ name, dev = '' }, { tiktokAds = [], browser = true, details = true } = {}) {
   const q = shortName(name);
   const out = { q, name, dev, at: new Date().toISOString(), meta: null, google: null, tiktok: [], errors: [] };
-  if (browser) try {
+  // Meta (a browser page) and Google (plain requests) at the same time
+  const meta = !browser ? (out.errors.push('Meta: skipped (no headless browser)'), null) : (async () => {
     const m = await metaSearch(q);
     const mine = m.ads.filter((a) => sameName(a.adv, q) || (dev && sameName(a.adv, dev)));
     const others = m.ads.filter((a) => !mine.includes(a));
     const advs = [...new Set(mine.map((a) => a.adv))];
     out.meta = { link: m.link, total: m.total, advertisers: advs, ads: mine.sort((a, b) => (b.days ?? -1) - (a.days ?? -1)), other: others.length,
       oldest_days: mine.length ? Math.max(...mine.map((a) => a.days ?? 0)) : null, new_30d: mine.filter((a) => a.days != null && a.days <= 30).length };
-  } catch (e) { out.errors.push(`Meta: ${e.message}`); }
-  else out.errors.push('Meta: skipped (no headless browser)');
-  try { out.google = await googleFor(q, dev, { details }); } catch (e) { out.errors.push(`Google: ${e.message}`); }
+  })().catch((e) => { out.errors.push(`Meta: ${e.message}`); });
+  const google = googleFor(q, dev, { details }).then((g) => { out.google = g; }, (e) => { out.errors.push(`Google: ${e.message}`); });
+  await Promise.all([meta, google]);
   out.tiktok = tiktokAds.filter((a) => sameName(a.brand, q) || (dev && sameName(a.brand, dev)));
   return out;
 }

@@ -6,7 +6,8 @@
 // Reads out/ios_games.csv and out/android_games.csv. TikTok and Meta need Playwright (optional, see ads/lib.mjs);
 // without it only the Google numbers are read. One request at a time, with pauses: don't parallelize.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { tiktokTop, tiktokDetail, adsFor, closeBrowser, sameName, shortName, metaLink, hasBrowser, keep, BROWSER_HINT } from './lib.mjs';
+import { tiktokTop, tiktokDetail, adsFor, googlePatient, closeBrowser, sameName, shortName, metaLink, hasBrowser, keep, BROWSER_HINT } from './lib.mjs';
+googlePatient(true); // a long run: wait out Google's rate limit instead of skipping it
 
 const N = Number(process.argv[2] || 30);
 const COUNTRIES = ['US', 'PH', 'GB', 'CA', 'AU', 'DE', 'FR', 'JP', 'KR', 'BR', 'IN'].slice(0, Number(process.argv[3]) || 11);

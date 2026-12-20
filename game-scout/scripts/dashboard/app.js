@@ -967,7 +967,7 @@
   PROMPTS.ads = (q, dev, again) => `Use the game-scout skill to look up ads for "${q}"${dev ? ` (developer ${dev})` : ''}${again ? ' again (refresh the saved lookup)' : ''}.${dirNote} Run ads/lookup.mjs for it, rebuild the dashboard, and tell me in a few lines what it runs on Meta, Google and TikTok.`;
   function drawAdResult(el, r) {
     el.replaceChildren();
-    const head = mk('div', 'muted', `${r.q}${r.dev ? ' · ' + r.dev : ''} · looked up ${String(r.at).slice(0, 16).replace('T', ' ')} `);
+    const head = mk('div', 'muted', `${r.q}${r.dev ? ` · ${r.dev}${r.dev_from && r.dev_from !== 'you' ? ` (developer from ${r.dev_from})` : ''}` : ' · developer not found'} · looked up ${String(r.at).slice(0, 16).replace('T', ' ')} `);
     const again = mk('button', 'btn xs', 'Look again'); again.type = 'button'; again.title = 'Copies a prompt that refreshes this lookup';
     again.addEventListener('click', () => copy(PROMPTS.ads(r.q, r.dev, true), again));
     head.append(again); el.append(head);
@@ -995,11 +995,22 @@
     cols.append(me, go, tk); el.append(cols);
     const errs = (r.errors || []).filter((e) => !/skipped/.test(e)); if (errs.length) el.append(mk('div', 'muted', errs.join(' · ')));
   }
+  const devOnPage = (q) => {
+    const k = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), want = k(q);
+    if (!want) return '';
+    for (const [src, f] of [['ads_games', 'dev'], ['ios_games', 'dev'], ['android_games', 'dev'], ['hits', 'publisher'], ['hits', 'developer'], ['rising', 'by'], ['roblox_games', 'creator']]) {
+      const r = (DATA[src] || []).find((x) => x[f] && (k(x.name) === want || k(x.name).startsWith(want + ' ')));
+      if (r) return r[f];
+    }
+    return '';
+  };
   // show a saved lookup, or copy a prompt that makes one
   window.gsAdsLookup = (q, dev = '', btn = null) => {
     const el = document.getElementById('adres'); if (!el) return;
     const sec = document.querySelector('#ads details.sec'); if (sec && !sec.open) { sec.open = true; sec.dispatchEvent(new Event('toggle')); }
-    const qi = document.getElementById('adq'), di = document.getElementById('addev'); if (qi) qi.value = q; if (di && dev) di.value = dev;
+    // the developer: given, else from this page's tables (else the lookup finds it)
+    dev = dev || devOnPage(q);
+    const qi = document.getElementById('adq'), di = document.getElementById('addev'); if (qi) qi.value = q; if (di) di.value = dev;
     const r = savedAds(q);
     if (r) drawAdResult(el, r);
     else {
