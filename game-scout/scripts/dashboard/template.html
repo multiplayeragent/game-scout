@@ -726,6 +726,34 @@
     </table></div>
   </details></section>
 
+  <section id="ytp" data-need="ytp_games"><details class="sec">
+    <summary><h2>YouTube Playables: which games get played</h2><span class="peek">every game in the catalog, by genre and studio</span></summary>
+    <p class="sub">Every game in YouTube's Playables catalog, read from youtube.com/playables: plays since launch, genre, developer and publish date. YouTube rounds plays (1.6M, 317K), so plays a day on a big game moves in steps. "Recent" plays a day compare with the run nearest a week earlier. Each name links to the game.</p>
+    <p class="muted" data-draw="ytpHead"></p>
+    <h3 class="h3">Genres</h3>
+    <div class="tablewrap"><table data-t="ytpg">
+      <thead><tr><th data-field="genre">Genre</th><th class="n" data-field="games">Games</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="share_pct">Share</th><th class="n" data-field="median_plays">Median game</th><th class="n" data-field="new_90d">New in 90 days</th><th class="n" data-field="new_share_pct" title="Share of the genre's plays that go to games published in the last 90 days">Plays to new games</th><th class="n" data-field="recent_per_day">Plays a day (recent)</th><th>Biggest games</th></tr></thead>
+      <tbody data-draw="ytpGenres"></tbody>
+    </table></div>
+    <h3 class="h3">Studios with the most plays</h3>
+    <div class="tablewrap"><table data-t="ytps">
+      <thead><tr><th class="n" data-field="rank">#</th><th data-field="studio">Studio</th><th class="n" data-field="games">Games</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="median_plays">Median game</th><th class="n" data-field="new_90d">New in 90 days</th><th data-field="genres">Genres</th><th>Biggest games</th></tr></thead>
+      <tbody data-draw="ytpStudios"></tbody>
+    </table></div>
+    <h3 class="h3">Every Playables game</h3>
+    <div class="controls">
+      <input type="search" class="q" data-t="ytp" placeholder="Search name, genre or studio" aria-label="Search">
+      <select class="flt" data-draw="opts" data-t="ytp" data-source="ytp_games" data-field="genre" data-all="Any genre" aria-label="Genre"></select>
+      <select class="flt" data-t="ytp" data-field="plays" data-op="min" aria-label="Plays"><option value="">Any plays</option><option value="100000">100K+ plays</option><option value="1000000">1M+ plays</option><option value="10000000">10M+ plays</option></select>
+      <select class="flt" data-t="ytp" data-field="is_new" aria-label="Published"><option value="">Published any time</option><option value="yes">Published in the last 30 days</option></select>
+      <span class="muted" data-draw="ytpcount"></span>
+    </div>
+    <div class="tablewrap"><table data-t="ytp">
+      <thead><tr><th class="n" data-field="rank">#</th><th data-field="name">Game</th><th data-field="genre">Genre</th><th data-field="studio">Studio</th><th class="n" data-field="published">Published</th><th class="n" data-field="plays">Plays</th><th class="n" data-field="per_day" title="Plays since launch divided by days since launch">Plays a day (since launch)</th><th class="n" data-field="recent_per_day">Plays a day (recent)</th></tr></thead>
+      <tbody data-draw="ytpTable"></tbody>
+    </table></div>
+  </details></section>
+
   <details id="method" class="sec">
     <summary><h2>How this is worked out</h2></summary>
     <div class="tablewrap"><table>
@@ -738,6 +766,7 @@
       <li>Roblox: every game on Roblox's discovery lists for 4 devices and 8 countries, with players, visits, creation date and genre from Roblox's public games API. Player history comes from <a href="https://rowatcher.com" target="_blank" rel="noopener">RoWatcher (rowatcher.com)</a>, CC BY 4.0. A game's creation date can be older than its launch.</li>
       <li>Google Play and App Store: the US top free, paid and grossing for all games and for each game category, and the all-games top free and grossing in the UK, Canada, Australia, Germany, France, Japan, Korea, Brazil and India. The App Store shows no downloads, so its rating count stands in for players. The kinds-of-game heatmap uses only the free and grossing category charts. A climb compares a game's place on the same chart with the run about a week earlier; "entered" means it was on none of the charts that run read. "Multiplayer" on mobile means the store description mentions online play, PvP, co-op, clans or similar. Mobile charts are bought with ads as much as earned.</li>
       <li>Ads: TikTok Creative Center's top ads (page 1 of each list, last 180 days, read through a headless browser), Meta's Ad Library (ads running now whose text has the game's name as an exact phrase; the ones from the game's own advertiser are counted) and Google's Ads Transparency Center (the developer's ad count, as Google's range). Ads show what a game spends on, not what it earns. TikTok's own Ad Library needs a captcha, so it is not read.</li>
+      <li>YouTube Playables: every game in the Playables catalog (youtube.com/playables, Browse, All), with the plays, genre, developer, publisher and publish date YouTube shows on each game. Plays are rounded by YouTube and count every play since launch; plays a day since launch divide them by the days since publishing.</li>
       <li>Kinds of game are a rough grouping of each platform's own genre names, so a cell compares like with like only roughly.</li>
       <li>Each run is saved in the workspace's history folder. The page compares this run with an earlier one and shows the headline numbers of every run; a quick run reads 90 days of Steam and a full run a year, so compare runs of the same kind.</li>
     </ul>

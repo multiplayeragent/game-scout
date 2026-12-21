@@ -28,7 +28,7 @@ const CHAINS = {
   steam: [['steam/collect.mjs', [Q ? '90' : '365']], ['steam/enrich.mjs', Q ? ['200', '300'] : ['500']], ['steam/analyze.mjs', [Q ? '200' : '500']]],
   roblox: [['roblox/collect.mjs', []], ['roblox/history.mjs', [Q ? '150' : '400']]],
   mobile: [['mobile/apple.mjs', []], ['mobile/play.mjs', [Q ? '50' : '100']], ['mobile/build.mjs', []]],
-  web: [['portals/collect.mjs', []], ['portals/y8.mjs', Q ? ['quick'] : []], ['portals/playgama.mjs', []], ['portals/playdrop.mjs', Q ? ['quick'] : []]],
+  web: [['portals/collect.mjs', []], ['portals/y8.mjs', Q ? ['quick'] : []], ['portals/playgama.mjs', []], ['portals/playdrop.mjs', Q ? ['quick'] : []], ['portals/ytplayables.mjs', []]],
 };
 // ads read the mobile charts, so they run after the mobile steps (alone with --only ads, on the last mobile data)
 const want = (g) => (!only || only.includes(g)) && !skip.includes(g);

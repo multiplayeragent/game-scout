@@ -1198,6 +1198,52 @@
     }
   });
 
+  // ---------- YouTube Playables: genres, studios and every game
+  const ytpN = (v) => { const n = num(v); if (!Number.isFinite(n)) return '—'; const f = (x, u) => (x >= 100 ? Math.round(x) : +x.toFixed(1)) + u; return n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? f(n / 1e6, 'M') : n >= 1e3 ? f(n / 1e3, 'K') : String(n); };
+  const samePub = (a, b) => { const k = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8); return !b || k(a) === k(b); };
+  const ytpTop = (r) => { const box = mk('div', 'muted'); let t = []; try { t = JSON.parse(r.top_json || '[]'); } catch {} t.slice(0, 3).forEach((g, i) => { if (i) box.append(' · '); box.append(link(g.url, g.name), ` ${ytpN(g.plays)}`); }); return box; };
+  const ytpCell = (tr) => (v, f) => { const td = tr.insertCell(); td.className = 'n'; td.textContent = v === '' || v == null ? '—' : f ? f(v) : v; return td; };
+  dash.draw('ytpHead', (el) => {
+    const d = DATA.ytp_games || [];
+    const plays = d.reduce((a, r) => a + (num(r.plays) || 0), 0), fresh = d.filter((r) => r.is_new === 'yes');
+    el.textContent = d.length ? `${fmtInt(d.length)} games, ${ytpN(plays)} plays since launch; ${fresh.length} published in the last 30 days, with ${ytpN(fresh.reduce((a, r) => a + (num(r.plays) || 0), 0))} plays.` : '';
+  });
+  dash.draw('ytpGenres', (el) => {
+    el.replaceChildren();
+    for (const r of sortH('ytpg', DATA.ytp_genres || [])) {
+      const tr = el.insertRow(), c = ytpCell(tr);
+      const g = tr.insertCell(); g.append(mk('div', '', r.genre), mk('div', 'muted', r.group));
+      c(r.games); c(r.plays, ytpN); c(r.share_pct, (v) => v + '%'); c(r.median_plays, ytpN); c(r.new_90d); c(r.new_share_pct, (v) => v + '%'); c(r.recent_per_day, ytpN);
+      tr.insertCell().append(ytpTop(r));
+    }
+  });
+  dash.draw('ytpStudios', (el) => {
+    el.replaceChildren();
+    for (const r of sortH('ytps', DATA.ytp_studios || []).slice(0, 30)) {
+      const tr = el.insertRow(), c = ytpCell(tr);
+      c(r.rank); tr.insertCell().textContent = r.studio; c(r.games); c(r.plays, ytpN); c(r.median_plays, ytpN); c(r.new_90d);
+      tr.insertCell().textContent = r.genres;
+      tr.insertCell().append(ytpTop(r));
+    }
+  });
+  const ytpRows = () => filter('ytp', DATA.ytp_games || []);
+  dash.draw('ytpcount', (el) => { el.textContent = countText(ytpRows(), 200); });
+  dash.draw('ytpTable', (el) => {
+    const rows = sortH('ytp', ytpRows());
+    el.replaceChildren();
+    if (!rows.length) { emptyRow(el, 8, 'No games match.'); return; }
+    for (const r of rows.slice(0, 200)) {
+      const tr = el.insertRow(), c = ytpCell(tr);
+      c(r.rank);
+      const n = tr.insertCell(); n.append(link(r.url, r.name)); if (r.is_new === 'yes') n.append(mk('span', 'muted', ' · new')); if (r.desc) n.title = r.desc;
+      const g = tr.insertCell(); g.append(mk('div', '', r.genre), mk('div', 'muted', r.group));
+      const s = tr.insertCell(); s.textContent = r.studio || r.dev || '—'; if (!samePub(r.studio || r.dev, r.publisher)) s.append(mk('div', 'muted', `published by ${r.publisher}`));
+      c(r.published); c(r.plays, ytpN); c(r.per_day, ytpN);
+      const rc = c(r.recent_per_day, ytpN); if (r.recent_days) rc.title = `over the last ${r.recent_days} days`;
+    }
+  });
+  DRAWS.ytpg = ['ytpGenres']; DRAWS.ytps = ['ytpStudios']; DRAWS.ytp = ['ytpTable', 'ytpcount'];
+
   // ---------- what was read
   dash.draw('sources', (el) => {
     el.replaceChildren();
