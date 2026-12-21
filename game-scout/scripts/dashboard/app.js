@@ -1065,7 +1065,7 @@
   dash.draw('adGames', (el) => {
     const d = DATA.ads_games || [];
     el.replaceChildren();
-    if (!d.length) { emptyRow(el, 10, 'Not collected in this run (run.mjs --only ads).'); return; }
+    if (!d.length) { emptyRow(el, 11, 'Not collected in this run (run.mjs --only ads).'); return; }
     for (const r of sortH('adg', filter('adg', d))) {
       const tr = el.insertRow();
       const n = tr.insertCell(); n.append(link(r.url, r.name), adBtn(r.name, r.dev));
@@ -1079,6 +1079,13 @@
       const tr2 = c(r.meta_top_reach, (v) => (num(v) ? rs(v) : '—')); if (num(r.meta_top_reach_day)) tr2.append(mk('div', 'muted', `${rs(r.meta_top_reach_day)}/day`));
       const ga = c(r.google_ads); if (safeUrl(r.google_link)) ga.replaceChildren(link(r.google_link, r.google_ads || '—'));
       c(r.google_video_pct, (v) => v + '%'); c(r.tiktok_top_ads === '0' ? '' : r.tiktok_top_ads);
+      const cl = c(r.clones);
+      if (r.clone_type) {
+        cl.append(mk('div', 'muted cltype', `${r.clone_type}${r.clone_origin ? `, from ${r.clone_origin}` : ''}`));
+        let top = []; try { top = JSON.parse(r.clones_json || '[]'); } catch {}
+        cl.title = [r.clones !== '' && r.clones != null && `${r.clones} clones on the App Store: ${r.clones_big} with 10k+ ratings, ${r.clones_new} released in the last 12 months`, r.clones_steam !== '' && r.clones_steam != null && `${r.clones_steam} on Steam`,
+          top.length && 'Biggest: ' + top.map((x) => `${x.n} (${fmtInt(x.r)} ${x.s === 'Steam' ? 'Steam reviews' : 'ratings'})`).join(', ')].filter(Boolean).join('\n');
+      }
       const th = tr.insertCell(), box = mk('div', 'adthumbs');
       let sm = []; try { sm = JSON.parse(r.samples_json || '[]'); } catch {}
       for (const x of sm) { const src = imgSrc(x.img); if (!src || !safeUrl(x.link)) continue; const a = mk('a'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener'; a.title = `${x.reach ? `${fmtInt(x.reach)} reached · ` : ''}${fmtDays(x.days)}: ${x.text}`; const im = mk('img'); im.src = src; im.alt = ''; im.loading = 'lazy'; a.append(im); box.append(a); }
